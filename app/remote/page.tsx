@@ -91,7 +91,7 @@ export default function Remote(){
     </form>
     {results.length>0&&<div className="mt-4 space-y-2">{results.map(song=><article key={song.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/20 p-2.5">
      <img src={song.thumbnail} alt="" className="h-12 w-[76px] rounded-lg object-cover"/>
-     <div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p></div>
+     <button type="button" disabled={busy} onClick={()=>add(song)} aria-label={"เพิ่มเพลง "+song.title+" เข้าคิว"} className="min-w-0 flex-1 rounded-lg py-1 text-left transition hover:bg-indigo-500/10 disabled:cursor-wait disabled:opacity-40"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p><p className="mt-1 text-[9px] font-semibold text-indigo-300">แตะชื่อเพลงเพื่อเพิ่มเข้าคิว</p></button>
      <div className="flex shrink-0 flex-col gap-1.5"><button disabled={busy} onClick={()=>add(song)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold hover:bg-white/10 disabled:opacity-40">＋ คิว</button><button disabled={busy} onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-2.5 py-1.5 text-[10px] font-bold hover:bg-indigo-400 disabled:opacity-40">▶ เล่นเลย</button></div>
     </article>)}</div>}
    </section>
