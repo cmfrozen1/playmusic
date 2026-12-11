@@ -11,57 +11,36 @@ export default function Home(){
  const [tab,setTab]=useState<"music"|"ads">("music"),[keyboard,setKeyboard]=useState<"TH"|"EN">("TH"),[query,setQuery]=useState(""),[songs,setSongs]=useState<Song[]>([]),[current,setCurrent]=useState<Song|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[ads,setAds]=useState<Ad[]>([]),[adOrder,setAdOrder]=useState<string[]>([]),[adIndex,setAdIndex]=useState(0),[fullscreen,setFullscreen]=useState(false),[uploading,setUploading]=useState(false),[toast,setToast]=useState(""),[volume,setVolume]=useState(70),[zoom,setZoom]=useState(100),[slideshowPlaying,setSlideshowPlaying]=useState(true),[keyboardVisible,setKeyboardVisible]=useState(false),[favorites,setFavorites]=useState<Song[]>([]),[favoritesReady,setFavoritesReady]=useState(false),[songsReady,setSongsReady]=useState(false),[deleteTarget,setDeleteTarget]=useState<Ad|null>(null),[deleting,setDeleting]=useState(false),[festival,setFestival]=useState("original"),[festivalReady,setFestivalReady]=useState(false);
  const player=useRef<HTMLIFrameElement>(null),fileRef=useRef<HTMLInputElement>(null),playerState=useRef(-1),resumeMusicAfterAnnouncement=useRef(false);
  const [clockTime,setClockTime]=useState("--:--:--"),[clockDate,setClockDate]=useState(""),[weather,setWeather]=useState<{temperature:number;code:number}|null>(null),[soundEnabled,setSoundEnabled]=useState(true);
- const getThaiVoice=async():Promise<SpeechSynthesisVoice|null>=>{
-  const synth=window.speechSynthesis;
-  const findThai=()=>synth.getVoices().find(voice=>/^th(-|_)/i.test(voice.lang))||null;
-  let voice=findThai();
-  if(voice)return voice;
-  await new Promise<void>(resolve=>{
-   let settled=false;
-   const finish=()=>{if(settled)return;settled=true;synth.removeEventListener("voiceschanged",checkVoices);resolve();};
-   const checkVoices=()=>{if(findThai())finish();};
-   synth.addEventListener("voiceschanged",checkVoices);
-   window.setTimeout(finish,1200);
-  });
-  voice=findThai();
-  return voice;
- };
+ const announcementAudio=useRef<HTMLAudioElement|null>(null);
  const speakAnnouncement=async(message:string,force=false)=>{
   if(!soundEnabled&&!force)return;
-  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){notify("เบราว์เซอร์นี้ไม่รองรับระบบเสียงพูด");return;}
-  const synth=window.speechSynthesis;
   const wasPlaying=playerState.current===1;
   if(wasPlaying)player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}),"*");
   resumeMusicAfterAnnouncement.current=wasPlaying;
-  synth.cancel();
-  try{
-   const voice=await getThaiVoice();
-   const utterance=new SpeechSynthesisUtterance(message);
-   utterance.lang="th-TH";
-   if(voice)utterance.voice=voice;
-   utterance.rate=0.92;
-   utterance.pitch=1.02;
-   utterance.volume=1;
-   const finish=()=>{
-    if(resumeMusicAfterAnnouncement.current){
-     player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"playVideo",args:[]}),"*");
-     resumeMusicAfterAnnouncement.current=false;
-    }
-   };
-   utterance.onend=finish;
-   utterance.onerror=event=>{
-    finish();
-    notify(event.error==="canceled"?"ยกเลิกเสียงประกาศแล้ว":"เล่นเสียงประกาศไม่สำเร็จ กรุณาตรวจสอบเสียงพูดภาษาไทยในเบราว์เซอร์");
-   };
-   if(!voice)notify("ไม่พบเสียงไทยเฉพาะในรายการเสียง กำลังส่งภาษา th-TH ให้เบราว์เซอร์เลือกเสียงที่เหมาะสม");
-   else notify("กำลังประกาศด้วยเสียงภาษาไทย");
-   synth.speak(utterance);
-  }catch(error){
+  if(announcementAudio.current){announcementAudio.current.pause();announcementAudio.current=null;}
+  const resumeMusic=()=>{
    if(resumeMusicAfterAnnouncement.current){
     player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"playVideo",args:[]}),"*");
     resumeMusicAfterAnnouncement.current=false;
    }
-   notify(error instanceof Error?error.message:"ไม่สามารถเล่นเสียงประกาศได้");
+  };
+  try{
+   notify("กำลังสร้างเสียงประกาศภาษาไทย...");
+   const response=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:message})});
+   if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||"ระบบสร้างเสียงภาษาไทยไม่สำเร็จ");}
+   const blob=await response.blob();
+   if(!blob.size)throw new Error("ระบบไม่ได้ส่งไฟล์เสียงกลับมา");
+   const audioUrl=URL.createObjectURL(blob);
+   const audio=new Audio(audioUrl);
+   announcementAudio.current=audio;
+   audio.volume=1;
+   audio.onended=()=>{URL.revokeObjectURL(audioUrl);announcementAudio.current=null;resumeMusic();};
+   audio.onerror=()=>{URL.revokeObjectURL(audioUrl);announcementAudio.current=null;resumeMusic();notify("เล่นไฟล์เสียงประกาศไม่สำเร็จ");};
+   await audio.play();
+   notify("กำลังประกาศด้วยเสียงภาษาไทย");
+  }catch(error){
+   resumeMusic();
+   notify(error instanceof Error?error.message:"ไม่สามารถสร้างเสียงประกาศได้");
   }
  };
  useEffect(()=>{
@@ -94,7 +73,7 @@ export default function Home(){
  return <main className="min-h-screen bg-[#080b14] text-slate-100">
   <div className="pointer-events-none fixed inset-0 overflow-hidden"><div className="absolute -top-48 left-1/4 h-[480px] w-[480px] rounded-full bg-indigo-600/15 blur-[130px]"/><div className="absolute right-0 top-1/3 h-[420px] w-[420px] rounded-full bg-fuchsia-600/10 blur-[130px]"/></div>
   <div className="relative mx-auto min-h-[1636px] w-full max-w-[961px] px-5 py-7 md:px-9">
-   <header className="mb-8 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><div className="flex h-14 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white px-3 shadow-lg"><img src="https://mms.img.susercontent.com/th-11134216-81ztg-mpbqsq6itsle0c" alt="Company logo" className="h-11 max-w-[112px] object-contain" /></div><div><div className="text-xl font-black tracking-[.18em]">PLAY<span className="gradient-text">MUSIC</span></div><div className="text-[10px] tracking-[.18em] text-slate-500">CHIANGMAI FROZEN FOODS • MEDIA STATION</div><a href="https://www.facebook.com/ChiangmaiFrozenFoods/" target="_blank" rel="noreferrer" className="text-[10px] text-emerald-300 hover:underline">บริษัท เชียงใหม่โฟรเซ่นฟูดส์ จำกัด (มหาชน)</a></div></div><div className="flex flex-col items-end gap-2"><div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-4 py-2 text-xs text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> STATION ONLINE</div><div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-2xl border border-white/10 bg-white/[.04] px-4 py-2 text-right"><div><div className="font-mono text-lg font-bold tracking-wider text-white tabular-nums">{clockTime}</div><div className="text-[10px] text-slate-400">{clockDate}</div></div><span className="h-8 w-px bg-white/10"/><div className="text-xs text-slate-300"><div className="font-semibold">{weather?`☀ ${weather.temperature}°C`:"สภาพอากาศ —"}</div><div className="text-[10px] text-slate-500">{weather?weatherDescription(weather.code):"โรงงาน 1 · สันทราย เชียงใหม่"}</div></div><button type="button" onClick={()=>{if(!soundEnabled){setSoundEnabled(true);void speakAnnouncement("เปิดระบบเสียงประกาศเรียบร้อยค่ะ",true);}else{setSoundEnabled(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();if(resumeMusicAfterAnnouncement.current){player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"playVideo",args:[]}),"*");resumeMusicAfterAnnouncement.current=false;}}}} title={soundEnabled?"ปิดเสียงประกาศ":"เปิดเสียงประกาศ"} className="rounded-lg border border-white/10 px-2.5 py-2 text-xs text-slate-300 hover:bg-white/10">{soundEnabled?"🔊":"🔇"}</button><button type="button" onClick={testSpeech} title="ทดสอบเสียงประกาศ" className="rounded-lg border border-indigo-300/20 px-2.5 py-2 text-[10px] text-indigo-200 hover:bg-indigo-500/10">ทดสอบเสียง</button></div></div></header>
+   <header className="mb-8 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><div className="flex h-14 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white px-3 shadow-lg"><img src="https://mms.img.susercontent.com/th-11134216-81ztg-mpbqsq6itsle0c" alt="Company logo" className="h-11 max-w-[112px] object-contain" /></div><div><div className="text-xl font-black tracking-[.18em]">PLAY<span className="gradient-text">MUSIC</span></div><div className="text-[10px] tracking-[.18em] text-slate-500">CHIANGMAI FROZEN FOODS • MEDIA STATION</div><a href="https://www.facebook.com/ChiangmaiFrozenFoods/" target="_blank" rel="noreferrer" className="text-[10px] text-emerald-300 hover:underline">บริษัท เชียงใหม่โฟรเซ่นฟูดส์ จำกัด (มหาชน)</a></div></div><div className="flex flex-col items-end gap-2"><div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-4 py-2 text-xs text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> STATION ONLINE</div><div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-2xl border border-white/10 bg-white/[.04] px-4 py-2 text-right"><div><div className="font-mono text-lg font-bold tracking-wider text-white tabular-nums">{clockTime}</div><div className="text-[10px] text-slate-400">{clockDate}</div></div><span className="h-8 w-px bg-white/10"/><div className="text-xs text-slate-300"><div className="font-semibold">{weather?`☀ ${weather.temperature}°C`:"สภาพอากาศ —"}</div><div className="text-[10px] text-slate-500">{weather?weatherDescription(weather.code):"โรงงาน 1 · สันทราย เชียงใหม่"}</div></div><button type="button" onClick={()=>{if(!soundEnabled){setSoundEnabled(true);void speakAnnouncement("เปิดระบบเสียงประกาศเรียบร้อยค่ะ",true);}else{setSoundEnabled(false);if(announcementAudio.current){announcementAudio.current.pause();announcementAudio.current=null;}if(resumeMusicAfterAnnouncement.current){player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"playVideo",args:[]}),"*");resumeMusicAfterAnnouncement.current=false;}}}} title={soundEnabled?"ปิดเสียงประกาศ":"เปิดเสียงประกาศ"} className="rounded-lg border border-white/10 px-2.5 py-2 text-xs text-slate-300 hover:bg-white/10">{soundEnabled?"🔊":"🔇"}</button><button type="button" onClick={testSpeech} title="ทดสอบเสียงประกาศ" className="rounded-lg border border-indigo-300/20 px-2.5 py-2 text-[10px] text-indigo-200 hover:bg-indigo-500/10">ทดสอบเสียง</button></div></div></header>
    <section className="mb-7"><p className="mb-2 text-xs font-semibold tracking-[.28em] text-indigo-300">YOUR ENTERTAINMENT HUB</p><h1 className="text-3xl font-black md:text-5xl"><span className="gradient-text">CM Music</span></h1><p className="mt-3 text-sm text-slate-400">ค้นหาเพลงจาก YouTube พร้อมจัดแสดงสื่อประชาสัมพันธ์แบบอัตโนมัติ</p></section>
    <nav className="glass mb-6 flex w-fit gap-2 rounded-2xl p-2"><button onClick={()=>setTab("music")} className={`rounded-xl px-5 py-3 text-sm font-bold transition ${tab==="music"?"bg-indigo-500 text-white shadow-lg shadow-indigo-500/20":"text-slate-400 hover:text-white"}`}>♫　เครื่องเล่นเพลง</button><button onClick={()=>setTab("ads")} className={`rounded-xl px-5 py-3 text-sm font-bold transition ${tab==="ads"?"bg-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/20":"text-slate-400 hover:text-white"}`}>▣　สไลด์ภาพประชาสัมพันธ์</button></nav>
    <div className={tab==="music"?"grid gap-6 min-[900px]:grid-cols-[1.1fr_.9fr]":"hidden"}>
