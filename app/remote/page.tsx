@@ -102,15 +102,6 @@ export default function Remote(){
   }catch(e){setMessage(e instanceof Error?e.message:"ค้นหาไม่สำเร็จ");}
   finally{setBusy(false);}
  }
- function add(song:Song){
-  if(queue.some(x=>x.id===song.id)){setMessage("เพลงนี้อยู่ในคิวแล้ว");return;}
-  void save(current,[...queue,song],"รับชื่อเพลงเรียบร้อยแล้ว · เพิ่มเข้าคิวสำเร็จ");
- }
- function play(song:Song){void save(song,queue.filter(x=>x.id!==song.id));}
- function move(index:number,delta:number){
-  const target=index+delta;if(target<0||target>=queue.length)return;
-  const next=[...queue];[next[index],next[target]]=[next[target],next[index]];void save(current,next);
- }
  return <main className="min-h-screen bg-[#070b16] text-white">
   <div className="pointer-events-none fixed inset-0 overflow-hidden"><div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/20 blur-[120px]"/><div className="absolute right-0 top-1/3 h-96 w-96 rounded-full bg-fuchsia-600/10 blur-[120px]"/></div>
   <div className="relative mx-auto max-w-2xl px-4 py-6 sm:px-7 sm:py-9">
