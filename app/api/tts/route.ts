@@ -4,6 +4,42 @@ export const maxDuration = 60;
 
 const MAX_TEXT_LENGTH = 500;
 
+async function synthesizeThai(text: string) {
+  const tts = new EdgeTTS({ timeout: 45000, voicesCacheTtl: 3600000 });
+  return tts.generate(text, "th-TH-PremwadeeNeural", {
+    rate: "-5%",
+    pitch: "+0Hz",
+    volume: "100%",
+    outputFormat: "audio-24khz-96kbitrate-mono-mp3",
+    timeout: 45000
+  });
+}
+
+async function audioResponse(text: string) {
+  const result = await synthesizeThai(text);
+  if (!result.audio || result.audio.length === 0) {
+    return Response.json({ error: "ไม่พบข้อมูลเสียงจากบริการเสียงภาษาไทย" }, { status: 502 });
+  }
+  return new Response(Buffer.from(result.audio), {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/mpeg",
+      "Content-Length": String(result.audio.length),
+      "Cache-Control": "no-store",
+      "X-TTS-Voice": "th-TH-PremwadeeNeural"
+    }
+  });
+}
+
+export async function GET() {
+  try {
+    return await audioResponse("ทดสอบระบบเสียงประกาศ ขณะนี้ระบบพร้อมใช้งานค่ะ");
+  } catch (error) {
+    console.error("Thai TTS test error:", error);
+    return Response.json({ error: error instanceof Error ? error.message : "ทดสอบเสียงไม่สำเร็จ" }, { status: 502 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -12,27 +48,7 @@ export async function POST(request: Request) {
     if (text.length > MAX_TEXT_LENGTH) {
       return Response.json({ error: "ข้อความยาวเกินกำหนด" }, { status: 413 });
     }
-
-    const tts = new EdgeTTS({ timeout: 45000, voicesCacheTtl: 3600000 });
-    const result = await tts.generate(text, "th-TH-PremwadeeNeural", {
-      rate: "-5%",
-      pitch: "+0Hz",
-      volume: "100%",
-      outputFormat: "audio-24khz-96kbitrate-mono-mp3",
-      timeout: 45000
-    });
-    if (!result.audio || result.audio.length === 0) {
-      return Response.json({ error: "ไม่พบข้อมูลเสียงจากบริการเสียงภาษาไทย" }, { status: 502 });
-    }
-    return new Response(Buffer.from(result.audio), {
-      status: 200,
-      headers: {
-        "Content-Type": "audio/mpeg",
-        "Content-Length": String(result.audio.length),
-        "Cache-Control": "no-store",
-        "X-TTS-Voice": "th-TH-PremwadeeNeural"
-      }
-    });
+    return await audioResponse(text);
   } catch (error) {
     console.error("Thai TTS error:", error);
     return Response.json({
