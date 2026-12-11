@@ -71,7 +71,7 @@ function collectVideos(root: unknown): VideoResult[] {
           id,
           title: textOf(video.title) || "YouTube video",
           channel: textOf(video.ownerText) || textOf(video.shortBylineText) || "YouTube",
-          thumbnail: thumbnails.at(-1)?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          thumbnail: thumbnails[thumbnails.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
         });
       }
     }
