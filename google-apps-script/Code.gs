@@ -31,9 +31,9 @@ function doPost(e) {
     if (!mime.startsWith("image/")) throw new Error("รองรับเฉพาะไฟล์รูปภาพ");
     const blob = Utilities.newBlob(bytes, mime, String(body.name).replace(/[\\/:*?"<>|]/g, "_"));
     const file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    let shareWarning = "";\n    try {\n      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);\n    } catch (shareErr) {\n      // Upload may still succeed when the Workspace administrator blocks public link sharing.\n      shareWarning = "อัปโหลดแล้ว แต่ระบบไม่สามารถเปิดสิทธิ์ Anyone with link ได้: " + String(shareErr.message || shareErr);\n    }
     // lh5-style image URL used by the slideshow renderer.
-    return json_({ ok:true, id:file.getId(), name:file.getName(), url:"https://lh5.googleusercontent.com/d/" + file.getId() });
+    return json_({ ok:true, id:file.getId(), name:file.getName(), url:"https://lh5.googleusercontent.com/d/" + file.getId(), warning:shareWarning });
   } catch (err) { return json_({ ok:false, error:String(err.message || err) }); }
 }
 function json_(data) {
