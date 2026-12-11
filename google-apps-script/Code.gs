@@ -8,12 +8,22 @@ const DB_PROP = "PLAYMUSIC_DB_ID";
 const KEY_PROP = "PLAYMUSIC_REMOTE_KEY";
 
 const DB_SCHEMA = {
-  RemoteState: [["key","json","updatedAt"]],
-  SongLibrary: [["songId","title","channel","thumbnail","firstAddedAt","lastPlayedAt"]],
-  PlayQueue: [["position","songId","title","channel","thumbnail","updatedAt"]],
-  Settings: [["settingKey","settingValue","updatedAt"]],
-  ActivityLog: [["timestamp","action","songId","title","source"]]
+  RemoteState: ["key","json","updatedAt"],
+  SongLibrary: ["songId","title","channel","thumbnail","firstAddedAt","lastPlayedAt"],
+  PlayQueue: ["position","songId","title","channel","thumbnail","updatedAt"],
+  Settings: ["settingKey","settingValue","updatedAt"],
+  ActivityLog: ["timestamp","action","songId","title","source"],
+  DatabaseInfo: ["tableName","tableNameTH","description","columns"]
 };
+
+const DB_TABLE_INFO = [
+  ["RemoteState","สถานะระบบ","เก็บเพลงปัจจุบัน คิวเพลง และเวลาซิงก์","key, json, updatedAt"],
+  ["SongLibrary","คลังเพลง","เก็บประวัติเพลงที่เคยเพิ่มเข้าสู่ระบบ","songId, title, channel, thumbnail, firstAddedAt, lastPlayedAt"],
+  ["PlayQueue","คิวเพลง","เก็บรายการเพลงที่รอเล่นตามลำดับ","position, songId, title, channel, thumbnail, updatedAt"],
+  ["Settings","ตั้งค่าระบบ","เก็บค่ากำหนดของสถานีเพลง","settingKey, settingValue, updatedAt"],
+  ["ActivityLog","ประวัติการทำงาน","บันทึกกิจกรรมและคำสั่งที่เกิดขึ้นในระบบ","timestamp, action, songId, title, source"],
+  ["DatabaseInfo","คู่มือฐานข้อมูล","อธิบายชื่อตาราง หน้าที่ และชื่อคอลัมน์","tableName, tableNameTH, description, columns"]
+];
 
 /**
  * Create or repair all database tables.
@@ -31,22 +41,22 @@ function initdatabase() {
     props.setProperty(DB_PROP, ss.getId());
   }
 
+  // สร้าง/ซ่อมทุกชีต พร้อมหัวคอลัมน์และรูปแบบตาราง
   Object.keys(DB_SCHEMA).forEach(function(name) {
-    let sh = ss.getSheetByName(name);
-    if (!sh) sh = ss.insertSheet(name);
-    const headers = DB_SCHEMA[name][0];
+    const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    const headers = DB_SCHEMA[name];
+    if (sh.getMaxColumns() < headers.length) {
+      sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+    }
     if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, headers.length).setValues([headers]);
-      sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, headers.length).setFontWeight("bold");
     } else {
-      // Repair missing/changed header labels without clearing user data.
       const existing = sh.getRange(1, 1, 1, headers.length).getValues()[0];
       headers.forEach(function(h, i) {
-        if (!existing[i]) sh.getRange(1, i + 1).setValue(h);
+        if (String(existing[i] || "").trim() !== h) sh.getRange(1, i + 1).setValue(h);
       });
-      sh.setFrozenRows(1);
     }
+    formatDatabaseSheet_(sh, name, headers.length);
   });
 
   const stateSheet = ss.getSheetByName("RemoteState");
@@ -54,18 +64,22 @@ function initdatabase() {
     stateSheet.getRange(2, 1, 1, 3).setValues([[
       "state", JSON.stringify({current:null,queue:[],updatedAt:Date.now()}), new Date()
     ]]);
-  } else {
-    const existingState = stateSheet.getRange(2, 2).getValue();
-    if (!existingState) stateSheet.getRange(2, 2).setValue(JSON.stringify({current:null,queue:[],updatedAt:Date.now()}));
+  } else if (!stateSheet.getRange(2, 2).getValue()) {
+    stateSheet.getRange(2, 2).setValue(JSON.stringify({current:null,queue:[],updatedAt:Date.now()}));
   }
 
   const settings = ss.getSheetByName("Settings");
-  if (settings.getLastRow() < 2) {
-    settings.getRange(2, 1, 2, 3).setValues([
-      ["stationName","CM Music Station",new Date()],
-      ["syncIntervalMs","2500",new Date()]
-    ]);
-  }
+  const defaults = [["stationName","CM Music Station",new Date()],["syncIntervalMs","2500",new Date()]];
+  const existingKeys = settings.getLastRow() > 1
+    ? settings.getRange(2,1,settings.getLastRow()-1,1).getValues().flat().map(String) : [];
+  defaults.forEach(function(row) {
+    if (existingKeys.indexOf(row[0]) === -1) settings.appendRow(row);
+  });
+
+  const info = ss.getSheetByName("DatabaseInfo");
+  if (info.getLastRow() > 1) info.getRange(2,1,info.getLastRow()-1,4).clearContent();
+  info.getRange(2,1,DB_TABLE_INFO.length,4).setValues(DB_TABLE_INFO);
+  formatDatabaseSheet_(info, "DatabaseInfo", 4);
 
   let key = props.getProperty(KEY_PROP);
   if (!key) {
@@ -73,17 +87,41 @@ function initdatabase() {
     props.setProperty(KEY_PROP,key);
   }
 
-  // Rebuild derived tables from the current state, preserving the state itself.
   const state = readState_();
   syncDatabaseTables_(state, "database_initialized");
   return {
     ok:true,
-    message:"สร้าง/ตรวจสอบฐานข้อมูล PLAYMUSIC ครบทุกตารางแล้ว",
+    message:"สร้าง/ตรวจสอบตารางและหัวคอลัมน์ PLAYMUSIC ครบแล้ว",
     spreadsheetId:ss.getId(),
     spreadsheetUrl:ss.getUrl(),
     tables:Object.keys(DB_SCHEMA),
     remoteKey:key
   };
+}
+
+/** จัดรูปแบบหัวตาราง ตัวกรอง ความกว้างคอลัมน์ และแช่แข็งแถวหัวตาราง */
+function formatDatabaseSheet_(sh, name, columnCount) {
+  sh.setFrozenRows(1);
+  const header = sh.getRange(1,1,1,columnCount);
+  header.setBackground("#182848").setFontColor("#FFFFFF")
+    .setFontWeight("bold").setHorizontalAlignment("center")
+    .setVerticalAlignment("middle").setWrap(true);
+  sh.setRowHeight(1,34);
+  sh.setTabColor(name === "RemoteState" ? "#4F46E5" : name === "PlayQueue" ? "#10B981" : "#64748B");
+  if (!sh.getFilter() && sh.getLastRow() > 1) {
+    try { sh.getRange(1,1,sh.getLastRow(),columnCount).createFilter(); } catch (err) {}
+  }
+  const widths = {
+    RemoteState:[110,520,170],
+    SongLibrary:[170,280,190,300,180,180],
+    PlayQueue:[90,170,280,190,300,180],
+    Settings:[190,280,180],
+    ActivityLog:[180,180,170,280,140],
+    DatabaseInfo:[170,170,330,480]
+  }[name] || [];
+  widths.forEach(function(width,i){ if(i<columnCount) sh.setColumnWidth(i+1,width); });
+  if (name === "RemoteState" && sh.getLastRow() > 1) sh.getRange(2,2,sh.getLastRow()-1,1).setWrap(true);
+  if (name === "DatabaseInfo" && sh.getLastRow() > 1) sh.getRange(2,1,sh.getLastRow()-1,columnCount).setWrap(true);
 }
 
 /** Backward-compatible function name. */
