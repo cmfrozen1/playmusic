@@ -40,6 +40,20 @@ export default function Home(){
    await audio.play();
    notify("กำลังประกาศด้วยเสียงภาษาไทย");
   }catch(error){
+   if(typeof window!=="undefined"&&"speechSynthesis" in window){
+    try{
+     window.speechSynthesis.cancel();
+     const utterance=new SpeechSynthesisUtterance(message);
+     utterance.lang="th-TH";utterance.rate=0.92;utterance.pitch=1;utterance.volume=1;
+     const thaiVoice=window.speechSynthesis.getVoices().find(voice=>voice.lang.toLowerCase().startsWith("th"));
+     if(thaiVoice)utterance.voice=thaiVoice;
+     utterance.onend=()=>resumeMusic();
+     utterance.onerror=()=>{resumeMusic();notify("เสียงประกาศไม่พร้อมใช้งาน กรุณาตรวจสอบเสียงภาษาไทยในเบราว์เซอร์");};
+     window.speechSynthesis.speak(utterance);
+     notify("ใช้เสียงภาษาไทยจากเบราว์เซอร์แทนระบบเสียงออนไลน์");
+     return;
+    }catch{}
+   }
    resumeMusic();
    notify(error instanceof Error?error.message:"ไม่สามารถสร้างเสียงประกาศได้");
   }
