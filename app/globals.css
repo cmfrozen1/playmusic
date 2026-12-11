@@ -99,3 +99,34 @@
 .festival-stage[data-festival="original"] .festival-atmosphere::after{content:"";display:none}
 @media(prefers-reduced-motion:reduce){.festival-stage .festival-atmosphere::before,.festival-stage .festival-atmosphere::after,.festival-badge-dot{animation:none!important}}
 @media(max-width:640px){.festival-stage .festival-badge{left:10px;top:10px;padding:7px 10px;font-size:8px;letter-spacing:.12em}.festival-stage .festival-atmosphere::after{font-size:3.5rem;right:4%;top:8%}}
+
+
+/* Calm, low-distraction festival themes */
+.festival-stage{transition:border-color .25s ease,box-shadow .25s ease!important;box-shadow:none!important}
+.festival-stage .festival-atmosphere{z-index:0!important;opacity:1!important;mix-blend-mode:normal!important;background:transparent!important}
+.festival-stage .festival-atmosphere::before{display:none!important;animation:none!important}
+.festival-stage .festival-atmosphere::after{animation:none!important;filter:none!important;opacity:.12!important;font-size:clamp(2.2rem,5vw,4rem)!important;right:22px!important;top:20px!important}
+.festival-stage .festival-badge{background:rgba(5,8,18,.72)!important;border-color:rgba(255,255,255,.14)!important;box-shadow:none!important;backdrop-filter:blur(8px)!important;letter-spacing:.12em!important}
+.festival-stage .festival-badge-dot{animation:none!important;box-shadow:none!important;opacity:.85}
+.festival-stage[data-festival="original"]{border-color:rgba(255,255,255,.10)!important;box-shadow:none!important}
+.festival-stage[data-festival="christmas"]{--fest-dot:#86efac;border-color:rgba(134,239,172,.34)!important;background:linear-gradient(145deg,#071b16,#080b14 55%,#211014)!important}
+.festival-stage[data-festival="christmas"] .festival-atmosphere::after{content:"❄"!important;color:#d1fae5!important}
+.festival-stage[data-festival="chinese"]{--fest-dot:#fbbf24;border-color:rgba(251,191,36,.36)!important;background:linear-gradient(145deg,#2a0b0b,#160d10 55%,#24190a)!important}
+.festival-stage[data-festival="chinese"] .festival-atmosphere::after{content:"🏮"!important;color:#fcd34d!important}
+.festival-stage[data-festival="valentine"]{--fest-dot:#f9a8d4;border-color:rgba(249,168,212,.34)!important;background:linear-gradient(145deg,#260f20,#130d18 55%,#210f18)!important}
+.festival-stage[data-festival="valentine"] .festival-atmosphere::after{content:"♥"!important;color:#f9a8d4!important}
+.festival-stage[data-festival="songkran"]{--fest-dot:#67e8f9;border-color:rgba(103,232,249,.34)!important;background:linear-gradient(145deg,#08202a,#08121c 55%,#0d1d32)!important}
+.festival-stage[data-festival="songkran"] .festival-atmosphere::after{content:"💧"!important;color:#a5f3fc!important}
+.festival-stage[data-festival="loykrathong"]{--fest-dot:#c4b5fd;border-color:rgba(196,181,253,.34)!important;background:linear-gradient(145deg,#17102c,#0b1020 55%,#241b13)!important}
+.festival-stage[data-festival="loykrathong"] .festival-atmosphere::after{content:"🪷"!important;color:#ddd6fe!important}
+.festival-stage[data-festival="halloween"]{--fest-dot:#fdba74;border-color:rgba(253,186,116,.34)!important;background:linear-gradient(145deg,#21120b,#100d18 55%,#1c1025)!important}
+.festival-stage[data-festival="halloween"] .festival-atmosphere::after{content:"🎃"!important;color:#fdba74!important}
+.festival-stage[data-festival="newyear"]{--fest-dot:#fde68a;border-color:rgba(253,230,138,.34)!important;background:linear-gradient(145deg,#111a31,#090d19 55%,#28200f)!important}
+.festival-stage[data-festival="newyear"] .festival-atmosphere::after{content:"✦"!important;color:#fde68a!important}
+.festival-stage[data-festival="mother"]{--fest-dot:#bfdbfe;border-color:rgba(191,219,254,.34)!important;background:linear-gradient(145deg,#111d32,#0a101d 55%,#1d1830)!important}
+.festival-stage[data-festival="mother"] .festival-atmosphere::after{content:"❀"!important;color:#bfdbfe!important}
+.festival-stage[data-festival="father"]{--fest-dot:#7dd3fc;border-color:rgba(125,211,252,.34)!important;background:linear-gradient(145deg,#0d1b32,#090f1c 55%,#0d2230)!important}
+.festival-stage[data-festival="father"] .festival-atmosphere::after{content:"✦"!important;color:#7dd3fc!important}
+/* Keep the image clear: a single soft reflection, never a flashing overlay */
+.glass-sheen::after{opacity:.42!important;filter:blur(4px)!important;animation-duration:2.8s!important}
+@media(prefers-reduced-motion:reduce){.glass-sheen::after{animation:none!important}}
