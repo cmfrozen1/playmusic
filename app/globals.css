@@ -162,3 +162,8 @@
 .festival-stage[data-festival="chinese"] .festival-badge,.festival-stage[data-festival="newyear"] .festival-badge{border-color:rgba(233,198,110,.42)!important;color:#f8e8bd!important}
 @media(max-width:640px){.festival-stage::before,.festival-stage::after{inset:8px}.festival-stage[data-festival="christmas"]::before,.festival-stage[data-festival="christmas"]::after{inset:8px}}
 @media(prefers-reduced-motion:reduce){.festival-stage::before,.festival-stage::after{transition:none}}
+
+
+/* Fullscreen keeps the original clean presentation; luxury frames are for the embedded stage only */
+.festival-stage.fixed::before,.festival-stage.fixed::after{display:none!important;content:none!important}
+.festival-stage.fixed{border:0!important;box-shadow:none!important;border-radius:0!important}
