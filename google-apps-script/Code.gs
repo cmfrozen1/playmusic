@@ -217,7 +217,7 @@ function writeState_(state){
   const ss=SpreadsheetApp.openById(id);
   let sh=ss.getSheetByName("RemoteState");
   if(!sh) throw new Error("ไม่พบตาราง RemoteState กรุณารัน initdatabase()");
-  if(sh.getLastRow()<1) sh.getRange(1,1,1,3).setValues([DB_SCHEMA.RemoteState[0]]);
+  if(sh.getLastRow()<1) sh.getRange(1,1,1,3).setValues([DB_SCHEMA.RemoteState]);
   sh.getRange(2,1,1,3).setValues([["state",JSON.stringify(state),new Date()]]);
 }
 
