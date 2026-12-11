@@ -73,7 +73,7 @@ function initdatabase() {
     const stateSheet = ss.getSheetByName("RemoteState");
     if (stateSheet.getLastRow() < 2) {
       stateSheet.getRange(2, 1, 1, 3).setValues([[
-        "state", JSON.stringify({current:null, queue:[], updatedAt:Date.now()}), new Date()
+        "state", JSON.stringify({current:null, queue:[], volume:70, muted:false, announcement:null, updatedAt:Date.now()}), new Date()
       ]]);
     }
 
@@ -203,9 +203,17 @@ function doPost(e) {
       lock.waitLock(15000);
       try {
         const old=readState_();
+        const incoming = body.state || {};
         const next={
-          current:body.state && body.state.current !== undefined ? body.state.current : old.current,
-          queue:Array.isArray(body.state && body.state.queue) ? body.state.queue : old.queue,
+          current:incoming.current !== undefined ? incoming.current : old.current,
+          queue:Array.isArray(incoming.queue) ? incoming.queue : old.queue,
+          volume:typeof incoming.volume === "number"
+            ? Math.max(0, Math.min(100, Math.round(incoming.volume)))
+            : (typeof old.volume === "number" ? old.volume : 70),
+          muted:typeof incoming.muted === "boolean"
+            ? incoming.muted : Boolean(old.muted),
+          announcement:incoming.announcement !== undefined
+            ? incoming.announcement : (old.announcement || null),
           updatedAt:Date.now()
         };
         writeState_(next);
@@ -249,7 +257,15 @@ function readState_(){
   const sh=ss.getSheetByName("RemoteState");
   if(!sh) throw new Error("ไม่พบตาราง RemoteState กรุณารัน initdatabase()");
   const raw=sh.getRange(2,2).getValue();
-  return raw ? JSON.parse(raw) : {current:null,queue:[],updatedAt:0};
+  const state=raw ? JSON.parse(raw) : {};
+  return Object.assign({}, state, {
+    current:state.current || null,
+    queue:Array.isArray(state.queue) ? state.queue : [],
+    volume:typeof state.volume === "number" ? Math.max(0, Math.min(100, state.volume)) : 70,
+    muted:typeof state.muted === "boolean" ? state.muted : false,
+    announcement:state.announcement || null,
+    updatedAt:state.updatedAt || 0
+  });
 }
 
 function writeState_(state){
