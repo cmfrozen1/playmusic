@@ -8,3 +8,40 @@
 .glass-sheen::after{content:"";position:absolute;top:-35%;left:-55%;width:34%;height:170%;transform:translateX(-180%) skewX(-22deg);background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.04) 22%,rgba(255,255,255,.38) 48%,rgba(255,255,255,.12) 68%,transparent 100%);filter:blur(2px);mix-blend-mode:screen;animation:glassReflection 2.1s ease-out .15s 1 both;}
 @keyframes glassReflection{0%{transform:translateX(-180%) skewX(-22deg);opacity:0}12%{opacity:.9}78%{opacity:.72}100%{transform:translateX(520%) skewX(-22deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.glass-sheen::after{animation:none}}
+
+
+/* Festival atmosphere: decorative color, glow and subtle seasonal accents */
+.festival-stage{isolation:isolate;transition:border-color .35s,box-shadow .35s}
+.festival-atmosphere{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.9;transition:background .4s}
+.festival-stage>img{position:relative;z-index:1}
+.festival-stage>button,.festival-stage>div:not(.festival-atmosphere){z-index:2}
+.festival-atmosphere::after{position:absolute;right:3%;top:2%;font-size:clamp(2.5rem,8vw,6rem);line-height:1;opacity:.16;filter:drop-shadow(0 4px 18px currentColor);transition:opacity .3s}
+.festival-stage[data-festival="christmas"]{border-color:rgba(248,113,113,.5);box-shadow:inset 0 0 70px rgba(22,163,74,.12),0 0 28px rgba(220,38,38,.12)}
+.festival-stage[data-festival="christmas"] .festival-atmosphere{background:radial-gradient(ellipse at 8% 8%,rgba(22,163,74,.20),transparent 42%),radial-gradient(ellipse at 92% 88%,rgba(220,38,38,.18),transparent 45%)}
+.festival-stage[data-festival="christmas"] .festival-atmosphere::after{content:"❄️";color:#fff}
+.festival-stage[data-festival="chinese"]{border-color:rgba(250,204,21,.58);box-shadow:inset 0 0 80px rgba(220,38,38,.18),0 0 28px rgba(234,179,8,.12)}
+.festival-stage[data-festival="chinese"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 10%,rgba(239,68,68,.25),transparent 44%),radial-gradient(ellipse at 88% 90%,rgba(234,179,8,.22),transparent 48%)}
+.festival-stage[data-festival="chinese"] .festival-atmosphere::after{content:"🏮";color:#facc15}
+.festival-stage[data-festival="valentine"]{border-color:rgba(244,114,182,.55);box-shadow:inset 0 0 80px rgba(236,72,153,.16),0 0 28px rgba(244,114,182,.12)}
+.festival-stage[data-festival="valentine"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 12%,rgba(244,114,182,.24),transparent 45%),radial-gradient(ellipse at 88% 90%,rgba(239,68,68,.18),transparent 45%)}
+.festival-stage[data-festival="valentine"] .festival-atmosphere::after{content:"♥";color:#f9a8d4}
+.festival-stage[data-festival="songkran"]{border-color:rgba(103,232,249,.55);box-shadow:inset 0 0 80px rgba(6,182,212,.18),0 0 28px rgba(34,211,238,.12)}
+.festival-stage[data-festival="songkran"] .festival-atmosphere{background:radial-gradient(ellipse at 10% 8%,rgba(34,211,238,.24),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(59,130,246,.2),transparent 48%)}
+.festival-stage[data-festival="songkran"] .festival-atmosphere::after{content:"💦";color:#67e8f9}
+.festival-stage[data-festival="loykrathong"]{border-color:rgba(196,181,253,.55);box-shadow:inset 0 0 80px rgba(124,58,237,.2),0 0 28px rgba(167,139,250,.12)}
+.festival-stage[data-festival="loykrathong"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 8%,rgba(139,92,246,.22),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(234,179,8,.18),transparent 48%)}
+.festival-stage[data-festival="loykrathong"] .festival-atmosphere::after{content:"🪷";color:#c4b5fd}
+.festival-stage[data-festival="halloween"]{border-color:rgba(251,146,60,.55);box-shadow:inset 0 0 80px rgba(124,45,18,.22),0 0 28px rgba(249,115,22,.12)}
+.festival-stage[data-festival="halloween"] .festival-atmosphere{background:radial-gradient(ellipse at 10% 8%,rgba(249,115,22,.22),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(126,34,206,.2),transparent 48%)}
+.festival-stage[data-festival="halloween"] .festival-atmosphere::after{content:"🎃";color:#fb923c}
+.festival-stage[data-festival="newyear"]{border-color:rgba(250,204,21,.58);box-shadow:inset 0 0 80px rgba(37,99,235,.2),0 0 28px rgba(250,204,21,.14)}
+.festival-stage[data-festival="newyear"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 8%,rgba(37,99,235,.22),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(234,179,8,.2),transparent 48%)}
+.festival-stage[data-festival="newyear"] .festival-atmosphere::after{content:"✨";color:#fde68a}
+.festival-stage[data-festival="mother"]{border-color:rgba(147,197,253,.55);box-shadow:inset 0 0 80px rgba(59,130,246,.16),0 0 28px rgba(147,197,253,.12)}
+.festival-stage[data-festival="mother"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 8%,rgba(96,165,250,.2),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(196,181,253,.18),transparent 48%)}
+.festival-stage[data-festival="mother"] .festival-atmosphere::after{content:"💐";color:#bfdbfe}
+.festival-stage[data-festival="father"]{border-color:rgba(96,165,250,.55);box-shadow:inset 0 0 80px rgba(30,64,175,.2),0 0 28px rgba(96,165,250,.12)}
+.festival-stage[data-festival="father"] .festival-atmosphere{background:radial-gradient(ellipse at 12% 8%,rgba(37,99,235,.22),transparent 45%),radial-gradient(ellipse at 90% 90%,rgba(14,165,233,.18),transparent 48%)}
+.festival-stage[data-festival="father"] .festival-atmosphere::after{content:"💙";color:#93c5fd}
+.festival-stage[data-festival="original"] .festival-atmosphere{background:transparent}
+.festival-stage[data-festival="original"] .festival-atmosphere::after{content:""}
