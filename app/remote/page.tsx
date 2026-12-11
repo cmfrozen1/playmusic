@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 
 type Song={id:string;title:string;channel:string;thumbnail:string};
 export default function Remote(){
@@ -11,7 +11,9 @@ export default function Remote(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("กำลังเชื่อมต่อสถานี...");
  const [lastSync,setLastSync]=useState("");
+ const savingRef=useRef(false);
  const load=useCallback(async(k:string)=>{
+  if(savingRef.current)return;
   const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
@@ -27,17 +29,24 @@ export default function Remote(){
   const t=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
   return()=>clearInterval(t);
  },[load]);
- async function save(nextCurrent:Song|null,nextQueue:Song[]){
-  if(!key)return;
-  setBusy(true);
+ async function save(nextCurrent:Song|null,nextQueue:Song[],successMessage="ส่งคำสั่งไปยังสถานีหลักแล้ว"){
+  if(!key||savingRef.current)return;
+  savingRef.current=true;setBusy(true);setMessage("กำลังส่งข้อมูลไปยังสถานีหลัก...");
   try{
    const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue}})});
-   const d=await r.json();
-   if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ");
-   setCurrent(d.state.current||null);setQueue(d.state.queue||[]);
-   setLastSync(new Date().toLocaleTimeString("th-TH"));setMessage("ส่งคำสั่งไปยังสถานีหลักแล้ว");
-  }catch(e){setMessage(e instanceof Error?e.message:"เกิดข้อผิดพลาด");}
-  finally{setBusy(false);}
+   const d=await r.json().catch(()=>({ok:false,error:"เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON"}));
+   if(!r.ok||!d.ok)throw new Error(d.error||"เพิ่มคิวไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล");
+   let confirmed=d.state;
+   if(!confirmed){
+    const check=await fetch("/api/remote?action=state&key="+encodeURIComponent(key),{cache:"no-store"});
+    const latest=await check.json();
+    if(!check.ok||!latest.ok||!latest.state)throw new Error("ส่งคำสั่งแล้ว แต่ยืนยันข้อมูลคิวจากสถานีไม่ได้");
+    confirmed=latest.state;
+   }
+   setCurrent(confirmed.current||null);setQueue(confirmed.queue||[]);
+   setLastSync(new Date().toLocaleTimeString("th-TH"));setMessage(successMessage);
+  }catch(e){setMessage(e instanceof Error?e.message:"เกิดข้อผิดพลาดในการส่งคิวเพลง");}
+  finally{savingRef.current=false;setBusy(false);}
  }
  async function search(){
   if(!query.trim())return;
@@ -52,7 +61,7 @@ export default function Remote(){
  }
  function add(song:Song){
   if(queue.some(x=>x.id===song.id)){setMessage("เพลงนี้อยู่ในคิวแล้ว");return;}
-  void save(current,[...queue,song]);
+  void save(current,[...queue,song],"รับชื่อเพลงเรียบร้อยแล้ว · เพิ่มเข้าคิวสำเร็จ");
  }
  function play(song:Song){void save(song,queue.filter(x=>x.id!==song.id));}
  function move(index:number,delta:number){
