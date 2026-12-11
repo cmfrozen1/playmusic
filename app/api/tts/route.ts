@@ -33,7 +33,7 @@ async function audioResponse(text: string) {
 
 export async function GET() {
   try {
-    return await audioResponse("ทดสอบระบบเสียงประกาศ ขณะนี้ระบบพร้อมใช้งานค่ะ");
+    return await audioResponse("ทดสอบเสียงประกาศ ขณะนี้ระบบพร้อมใช้งานแล้วค่ะ");
   } catch (error) {
     console.error("Thai TTS test error:", error);
     return Response.json({ error: error instanceof Error ? error.message : "ทดสอบเสียงไม่สำเร็จ" }, { status: 502 });
