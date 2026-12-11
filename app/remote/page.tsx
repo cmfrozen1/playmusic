@@ -1,14 +1,100 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+
 type Song={id:string;title:string;channel:string;thumbnail:string};
 export default function Remote(){
- const [key,setKey]=useState(""); const [queue,setQueue]=useState<Song[]>([]); const [current,setCurrent]=useState<Song|null>(null);
- const [query,setQuery]=useState(""); const [results,setResults]=useState<Song[]>([]); const [busy,setBusy]=useState(false); const [message,setMessage]=useState("กำลังเชื่อมต่อ...");
- const load=useCallback(async(k:string)=>{const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");},[]);
- useEffect(()=>{const k=new URLSearchParams(location.search).get("key")||"";setKey(k);if(!k){setMessage("ไม่พบรหัสรีโมต กรุณาสแกน QR จากหน้าจอสถานี");return;}load(k).catch(e=>setMessage(e.message));const t=window.setInterval(()=>load(k).catch(()=>{}),2500);return()=>clearInterval(t)},[load]);
- async function save(nextCurrent:Song|null,nextQueue:Song[]){setBusy(true);try{const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue}})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ");setCurrent(d.state.current);setQueue(d.state.queue);setMessage("ส่งคำสั่งไปยังสถานีแล้ว");}catch(e){setMessage(e instanceof Error?e.message:"ผิดพลาด");}finally{setBusy(false)}}
- async function search(){if(!query.trim())return;setBusy(true);try{const r=await fetch("/api/youtube?q="+encodeURIComponent(query));const d=await r.json();if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");setResults(d.items||[]);if(!d.items?.length)setMessage("ไม่พบเพลงที่ค้นหา");}catch(e){setMessage(e instanceof Error?e.message:"ค้นหาไม่สำเร็จ")}finally{setBusy(false)}}
- function add(song:Song){const next=[...queue.filter(x=>x.id!==song.id),song];void save(current,next);}
- function play(song:Song){const next=queue.filter(x=>x.id!==song.id);void save(song,next);}
- return <main className="min-h-screen bg-[#080b14] text-white"><div className="mx-auto max-w-xl p-5 sm:p-8"><header className="mb-6 flex items-center justify-between"><div><p className="text-xs tracking-[.25em] text-indigo-300">CM MUSIC STATION</p><h1 className="mt-1 text-3xl font-black">รีโมตควบคุมเพลง</h1></div><span className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs text-emerald-300">● LIVE</span></header><div className="mb-5 rounded-2xl border border-indigo-300/20 bg-indigo-500/10 p-4"><p className="text-xs text-indigo-200">กำลังเล่นบนเครื่องหลัก</p><p className="mt-1 font-bold">{current?.title||"ยังไม่มีเพลงที่เล่น"}</p><p className="mt-2 text-xs text-slate-400">{message}</p></div><form className="mb-4 flex gap-2" onSubmit={e=>{e.preventDefault();void search()}}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ค้นหาชื่อเพลง / ศิลปิน" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-indigo-400"/><button disabled={busy} className="rounded-xl bg-indigo-500 px-4 font-bold disabled:opacity-50">ค้นหา</button></form><section className="mb-6 space-y-2">{results.map(song=><article key={song.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] p-3"><img src={song.thumbnail} className="h-14 w-20 rounded-lg object-cover" alt=""/><div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold">{song.title}</p><p className="text-xs text-slate-500">{song.channel}</p></div><button onClick={()=>add(song)} className="rounded-lg border border-white/10 px-3 py-2 text-xs">＋ คิว</button><button onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-3 py-2 text-xs font-bold">เล่น</button></article>)}</section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">คิวเพลง <span className="text-sm text-slate-500">({queue.length})</span></h2><button onClick={()=>void save(current,[])} disabled={!queue.length||busy} className="text-xs text-rose-300 disabled:opacity-40">ล้างคิว</button></div><section className="space-y-2">{queue.map((song,i)=><article key={song.id} className="flex items-center gap-3 rounded-xl border border-white/10 p-3"><span className="w-5 text-xs text-slate-500">{i+1}</span><img src={song.thumbnail} className="h-12 w-16 rounded-lg object-cover" alt=""/><p className="min-w-0 flex-1 text-sm">{song.title}</p><button onClick={()=>play(song)} className="rounded-lg bg-emerald-500/20 px-3 py-2 text-xs text-emerald-200">เล่น</button><button onClick={()=>void save(current,queue.filter(x=>x.id!==song.id))} className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-200">ลบ</button></article>)}</section><p className="mt-8 text-center text-xs text-slate-600">PLAYMUSIC STATION · ควบคุมผ่าน Google Sheets · ไม่ต้องติดตั้งแอป</p></div></main>
+ const [key,setKey]=useState("");
+ const [queue,setQueue]=useState<Song[]>([]);
+ const [current,setCurrent]=useState<Song|null>(null);
+ const [query,setQuery]=useState("");
+ const [results,setResults]=useState<Song[]>([]);
+ const [busy,setBusy]=useState(false);
+ const [message,setMessage]=useState("กำลังเชื่อมต่อสถานี...");
+ const [lastSync,setLastSync]=useState("");
+ const load=useCallback(async(k:string)=>{
+  const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
+  const d=await r.json();
+  if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
+  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);
+  setLastSync(new Date().toLocaleTimeString("th-TH"));
+  setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
+ },[]);
+ useEffect(()=>{
+  const k=new URLSearchParams(location.search).get("key")||"";
+  setKey(k);
+  if(!k){setMessage("ไม่พบรหัสรีโมต กรุณาสแกน QR จากหน้าจอสถานี");return;}
+  load(k).catch(e=>setMessage(e.message));
+  const t=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
+  return()=>clearInterval(t);
+ },[load]);
+ async function save(nextCurrent:Song|null,nextQueue:Song[]){
+  if(!key)return;
+  setBusy(true);
+  try{
+   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue}})});
+   const d=await r.json();
+   if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ");
+   setCurrent(d.state.current||null);setQueue(d.state.queue||[]);
+   setLastSync(new Date().toLocaleTimeString("th-TH"));setMessage("ส่งคำสั่งไปยังสถานีหลักแล้ว");
+  }catch(e){setMessage(e instanceof Error?e.message:"เกิดข้อผิดพลาด");}
+  finally{setBusy(false);}
+ }
+ async function search(){
+  if(!query.trim())return;
+  setBusy(true);
+  try{
+   const r=await fetch("/api/youtube?q="+encodeURIComponent(query));
+   const d=await r.json();
+   if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
+   setResults(d.items||[]);if(!d.items?.length)setMessage("ไม่พบเพลงที่ค้นหา");
+  }catch(e){setMessage(e instanceof Error?e.message:"ค้นหาไม่สำเร็จ");}
+  finally{setBusy(false);}
+ }
+ function add(song:Song){
+  if(queue.some(x=>x.id===song.id)){setMessage("เพลงนี้อยู่ในคิวแล้ว");return;}
+  void save(current,[...queue,song]);
+ }
+ function play(song:Song){void save(song,queue.filter(x=>x.id!==song.id));}
+ function move(index:number,delta:number){
+  const target=index+delta;if(target<0||target>=queue.length)return;
+  const next=[...queue];[next[index],next[target]]=[next[target],next[index]];void save(current,next);
+ }
+ return <main className="min-h-screen bg-[#070b16] text-white">
+  <div className="pointer-events-none fixed inset-0 overflow-hidden"><div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/20 blur-[120px]"/><div className="absolute right-0 top-1/3 h-96 w-96 rounded-full bg-fuchsia-600/10 blur-[120px]"/></div>
+  <div className="relative mx-auto max-w-2xl px-4 py-6 sm:px-7 sm:py-9">
+   <header className="mb-6 flex items-center justify-between gap-3">
+    <div><p className="text-[10px] font-bold tracking-[.28em] text-indigo-300">PLAYMUSIC STATION</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">รีโมตควบคุมเพลง</h1><p className="mt-1 text-xs text-slate-500">ควบคุมสถานีหลักผ่านมือถือแบบเรียลไทม์</p></div>
+    <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-right"><div className="flex items-center gap-2 text-xs font-bold text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> LIVE</div><p className="mt-1 text-[9px] text-slate-400">{lastSync||"รอซิงก์ข้อมูล"}</p></div>
+   </header>
+   <section className="mb-5 overflow-hidden rounded-3xl border border-indigo-300/20 bg-gradient-to-br from-indigo-500/15 to-fuchsia-500/5 p-4 shadow-xl shadow-black/20 sm:p-5">
+    <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold tracking-wider text-indigo-200">NOW PLAYING · สถานีหลัก</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-slate-300">{queue.length} เพลงในคิว</span></div>
+    <div className="flex items-center gap-3">
+     {current?.thumbnail?<img src={current.thumbnail} alt="" className="h-16 w-24 rounded-xl object-cover shadow-lg"/>:<div className="grid h-16 w-24 place-items-center rounded-xl bg-white/5 text-3xl text-indigo-200">♫</div>}
+     <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-bold sm:text-base">{current?.title||"ยังไม่มีเพลงที่กำลังเล่น"}</p><p className="mt-1 truncate text-xs text-slate-400">{current?.channel||"เลือกเพลงเพื่อเริ่มเล่นบนสถานี"}</p></div>
+    </div>
+    <p className="mt-4 border-t border-white/10 pt-3 text-[11px] text-slate-400">{message}</p>
+   </section>
+   <section className="mb-5 rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
+    <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">ค้นหาเพลง</h2><p className="mt-1 text-[11px] text-slate-500">ค้นหาจาก YouTube แล้วส่งไปยังเครื่องหลัก</p></div><span className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-[10px] font-bold text-red-300">▶ YOUTUBE</span></div>
+    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void search();}}>
+     <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ชื่อเพลง / ศิลปิน..." className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#090e1c] px-4 py-3 text-sm outline-none transition focus:border-indigo-400"/>
+     <button disabled={busy||!query.trim()} className="rounded-xl bg-indigo-500 px-4 text-sm font-bold transition hover:bg-indigo-400 disabled:opacity-40">{busy?"...":"ค้นหา"}</button>
+    </form>
+    {results.length>0&&<div className="mt-4 space-y-2">{results.map(song=><article key={song.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/20 p-2.5">
+     <img src={song.thumbnail} alt="" className="h-12 w-[76px] rounded-lg object-cover"/>
+     <div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p></div>
+     <div className="flex shrink-0 flex-col gap-1.5"><button disabled={busy} onClick={()=>add(song)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold hover:bg-white/10 disabled:opacity-40">＋ คิว</button><button disabled={busy} onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-2.5 py-1.5 text-[10px] font-bold hover:bg-indigo-400 disabled:opacity-40">▶ เล่นเลย</button></div>
+    </article>)}</div>}
+   </section>
+   <section className="rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
+    <div className="mb-4 flex items-center justify-between gap-2"><div><h2 className="font-bold">จัดการคิวเพลง</h2><p className="mt-1 text-[11px] text-slate-500">เลื่อนลำดับเพลง เล่นทันที หรือลบออกจากคิว</p></div><button disabled={busy||!queue.length} onClick={()=>{if(confirm("ยืนยันล้างคิวเพลงทั้งหมดหรือไม่?"))void save(current,[]);}} className="rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] font-bold text-rose-300 hover:bg-rose-500/10 disabled:opacity-30">ล้างคิวทั้งหมด</button></div>
+    {queue.length===0?<div className="rounded-2xl border border-dashed border-white/10 py-9 text-center"><div className="text-3xl text-slate-600">♫</div><p className="mt-2 text-xs text-slate-500">ยังไม่มีเพลงในคิว</p><p className="mt-1 text-[10px] text-slate-600">ค้นหาเพลงแล้วกด ＋ คิว เพื่อเพิ่มเพลง</p></div>:<div className="space-y-2">{queue.map((song,i)=><article key={song.id} className="flex items-center gap-2 rounded-2xl border border-white/5 bg-black/20 p-2.5">
+     <div className="w-5 text-center text-xs font-bold tabular-nums text-slate-500">{i+1}</div><img src={song.thumbnail} alt="" className="h-11 w-[68px] rounded-lg object-cover"/>
+     <div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p></div>
+     <div className="flex shrink-0 flex-col gap-1"><div className="flex gap-1"><button title="เลื่อนขึ้น" disabled={busy||i===0} onClick={()=>move(i,-1)} className="rounded-md border border-white/10 px-2 py-1 text-xs disabled:opacity-20">↑</button><button title="เลื่อนลง" disabled={busy||i===queue.length-1} onClick={()=>move(i,1)} className="rounded-md border border-white/10 px-2 py-1 text-xs disabled:opacity-20">↓</button></div><div className="flex gap-1"><button disabled={busy} onClick={()=>play(song)} className="rounded-md bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-300 disabled:opacity-30">เล่น</button><button disabled={busy} onClick={()=>void save(current,queue.filter(x=>x.id!==song.id))} className="rounded-md bg-rose-500/10 px-2 py-1 text-[10px] text-rose-300 disabled:opacity-30">ลบ</button></div></div>
+    </article>)}</div>}
+   </section>
+   <footer className="mt-6 text-center text-[10px] text-slate-600">PLAYMUSIC STATION · ควบคุมผ่าน QR CODE · AUTO SYNC 2.5 SEC</footer>
+  </div>
+ </main>;
 }
