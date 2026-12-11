@@ -13,29 +13,13 @@ export default function Remote(){
  const [lastSync,setLastSync]=useState("");
  const [volume,setVolume]=useState(70);
  const savingRef=useRef(false);
- const feedbackAudio=useRef<HTMLAudioElement|null>(null);
- async function announce(text:string){
-  try{
-   const response=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
-   if(!response.ok)throw new Error("TTS unavailable");
-   const blob=await response.blob();if(!blob.size)throw new Error("Empty audio");
-   if(feedbackAudio.current){feedbackAudio.current.pause();feedbackAudio.current=null;}
-   const url=URL.createObjectURL(blob);const audio=new Audio(url);feedbackAudio.current=audio;
-   audio.onended=()=>{URL.revokeObjectURL(url);feedbackAudio.current=null;};
-   audio.onerror=()=>{URL.revokeObjectURL(url);feedbackAudio.current=null;};
-   await audio.play();
-  }catch{
-   if(typeof window!=="undefined"&&"speechSynthesis" in window){
-    try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang="th-TH";utterance.rate=0.95;utterance.pitch=1;utterance.volume=1;const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith("th"));if(voice)utterance.voice=voice;window.speechSynthesis.speak(utterance);}catch{}
-   }
-  }
- }
+ const adjustingVolumeRef=useRef(false);
  const load=useCallback(async(k:string)=>{
   if(savingRef.current)return;
   const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
-  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);if(typeof d.state.volume==="number")setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));
+  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
@@ -51,7 +35,7 @@ export default function Remote(){
   if(!key||savingRef.current)return;
   savingRef.current=true;setBusy(true);setMessage("กำลังส่งข้อมูลไปยังสถานีหลัก...");
   try{
-   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume}})});
+   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume,...(announcement?{announcement:{id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text:announcement}}:{})}})});
    const d=await r.json().catch(()=>({ok:false,error:"เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON"}));
    if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล");
    let confirmed=d.state;
@@ -65,12 +49,12 @@ export default function Remote(){
    const confirmedVolume=typeof confirmed.volume==="number"?Math.max(0,Math.min(100,Math.round(confirmed.volume))):nextVolume;
    setVolume(confirmedVolume);
    setLastSync(new Date().toLocaleTimeString("th-TH"));setMessage(successMessage);
-   if(announcement)void announce(announcement);
+   
   }catch(e){setMessage(e instanceof Error?e.message:"เกิดข้อผิดพลาดในการส่งคำสั่ง");}
   finally{savingRef.current=false;setBusy(false);}
  }
  function add(song:Song){
-  if(queue.some(x=>x.id===song.id)){setMessage("เพลงนี้อยู่ในคิวแล้ว");void announce("เพลงนี้อยู่ในคิวแล้วค่ะ");return;}
+  if(queue.some(x=>x.id===song.id)){void save(current,queue,"เพลงนี้อยู่ในคิวแล้ว","เพลงนี้อยู่ในคิวแล้วค่ะ");return;}
   const number=queue.length+1;
   void save(current,[...queue,song],"รับชื่อเพลงเรียบร้อยแล้ว · เพิ่มเข้าคิวสำเร็จ",`เพิ่มเพลง ${song.title} เข้าคิวแล้วค่ะ คิวที่ ${number} ค่ะ`);
  }
@@ -80,10 +64,13 @@ export default function Remote(){
   const next=[...queue];[next[index],next[target]]=[next[target],next[index]];
   void save(current,next,"ปรับลำดับคิวเพลงแล้ว",`เลื่อนเพลง ${queue[index].title}${delta<0?"ขึ้น":"ลง"}แล้วค่ะ`);
  }
- function changeVolume(delta:number){
-  const next=Math.max(0,Math.min(100,volume+delta));if(next===volume)return;
-  void save(current,queue,"ปรับระดับเสียงแล้ว",`${delta>0?"เพิ่มเสียงแล้ว":"ลดเสียงแล้ว"}ค่ะ ระดับเสียง ${next} เปอร์เซ็นต์`,next);
+ function changeVolumeTo(nextValue:number){
+  const next=Math.max(0,Math.min(100,Math.round(nextValue)));if(next===volume){adjustingVolumeRef.current=false;return;}
+  const direction=next>volume?"เพิ่มเสียงแล้ว":"ลดเสียงแล้ว";
+  adjustingVolumeRef.current=false;
+  void save(current,queue,"ปรับระดับเสียงแล้ว",`${direction}ค่ะ ระดับเสียง ${next} เปอร์เซ็นต์`,next);
  }
+ function changeVolume(delta:number){changeVolumeTo(volume+delta);}
  function removeSong(song:Song){
   void save(current,queue.filter(x=>x.id!==song.id),"ลบเพลงออกจากคิวแล้ว",`ลบเพลง ${song.title} ออกจากคิวแล้วค่ะ`);
  }
@@ -98,8 +85,8 @@ export default function Remote(){
    const r=await fetch("/api/youtube?q="+encodeURIComponent(query));
    const d=await r.json();
    if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
-   setResults(d.items||[]);if(d.items?.length){setMessage("ค้นหาเสร็จแล้ว · พบ "+d.items.length+" เพลง");void announce("ค้นหาเสร็จแล้ว พบเพลง "+d.items.length+" รายการค่ะ");}else{setMessage("ไม่พบเพลงที่ค้นหา");void announce("ไม่พบเพลงที่ค้นหาค่ะ");}
-  }catch(e){const error=e instanceof Error?e.message:"ค้นหาไม่สำเร็จ";setMessage(error);void announce("ขออภัยค่ะ ค้นหาเพลงไม่สำเร็จ");}
+   setResults(d.items||[]);if(d.items?.length){void save(current,queue,"ค้นหาเสร็จแล้ว · พบ "+d.items.length+" เพลง","ค้นหาเสร็จแล้ว พบเพลง "+d.items.length+" รายการค่ะ");}else{void save(current,queue,"ไม่พบเพลงที่ค้นหา","ไม่พบเพลงที่ค้นหาค่ะ");}
+  }catch(e){const error=e instanceof Error?e.message:"ค้นหาไม่สำเร็จ";void save(current,queue,error,"ขออภัยค่ะ ค้นหาเพลงไม่สำเร็จ");}
   finally{setBusy(false);}
  }
  return <main className="min-h-screen bg-[#070b16] text-white">
@@ -131,8 +118,8 @@ export default function Remote(){
    </section>
    <section className="mb-5 rounded-3xl border border-indigo-300/20 bg-gradient-to-r from-indigo-500/15 to-fuchsia-500/10 p-4 sm:p-5">
     <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">🔊 ควบคุมระดับเสียง</h2><p className="mt-1 text-[11px] text-slate-400">ปรับเสียงเครื่องเล่นเพลงบนสถานีหลัก</p></div><span className="rounded-xl border border-indigo-300/20 bg-black/20 px-3 py-2 text-lg font-black tabular-nums text-indigo-100">{volume}%</span></div>
-    <div className="flex items-center gap-3"><button type="button" disabled={busy||volume<=0} onClick={()=>changeVolume(-10)} className="grid h-12 w-14 place-items-center rounded-xl border border-white/10 bg-black/20 text-2xl font-bold hover:bg-white/10 disabled:opacity-30" aria-label="ลดเสียง">−</button><div className="h-3 flex-1 overflow-hidden rounded-full bg-black/30"><div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400 transition-all" style={{width:volume+"%"}}/></div><button type="button" disabled={busy||volume>=100} onClick={()=>changeVolume(10)} className="grid h-12 w-14 place-items-center rounded-xl bg-indigo-500 text-2xl font-bold hover:bg-indigo-400 disabled:opacity-30" aria-label="เพิ่มเสียง">＋</button></div>
-    <p className="mt-2 text-center text-[10px] text-slate-500">กด − เพื่อลดเสียง หรือ ＋ เพื่อเพิ่มเสียง ทีละ 10%</p>
+    <div className="flex items-center gap-3"><button type="button" disabled={busy||volume<=0} onClick={()=>changeVolume(-10)} className="grid h-12 w-14 place-items-center rounded-xl border border-white/10 bg-black/20 text-2xl font-bold hover:bg-white/10 disabled:opacity-30" aria-label="ลดเสียง">−</button><input type="range" min="0" max="100" step="1" value={volume} disabled={busy} onPointerDown={()=>{adjustingVolumeRef.current=true;}} onPointerUp={()=>changeVolumeTo(volume)} onPointerCancel={()=>changeVolumeTo(volume)} onKeyDown={()=>{adjustingVolumeRef.current=true;}} onKeyUp={()=>changeVolumeTo(volume)} onChange={e=>setVolume(Number(e.target.value))} aria-label="เลื่อนเพื่อปรับระดับเสียง" className="h-3 min-w-0 flex-1 cursor-pointer accent-indigo-400 disabled:opacity-40"/><button type="button" disabled={busy||volume>=100} onClick={()=>changeVolume(10)} className="grid h-12 w-14 place-items-center rounded-xl bg-indigo-500 text-2xl font-bold hover:bg-indigo-400 disabled:opacity-30" aria-label="เพิ่มเสียง">＋</button></div>
+    <p className="mt-2 text-center text-[10px] text-slate-500">ลากแถบเลื่อนเพื่อปรับเสียงได้ละเอียด หรือกด − / ＋ ทีละ 10%</p>
    </section>
    <section className="rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
     <div className="mb-4 flex items-center justify-between gap-2"><div><h2 className="font-bold">จัดการคิวเพลง</h2><p className="mt-1 text-[11px] text-slate-500">เลื่อนลำดับเพลง เล่นทันที หรือลบออกจากคิว</p></div><button disabled={busy||!queue.length} onClick={clearQueue} className="rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] font-bold text-rose-300 hover:bg-rose-500/10 disabled:opacity-30">ล้างคิวทั้งหมด</button></div>
