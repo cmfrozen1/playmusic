@@ -130,3 +130,12 @@
 /* Keep the image clear: a single soft reflection, never a flashing overlay */
 .glass-sheen::after{opacity:.42!important;filter:blur(4px)!important;animation-duration:2.8s!important}
 @media(prefers-reduced-motion:reduce){.glass-sheen::after{animation:none!important}}
+
+
+/* Christmas becomes a designed picture frame, not an animated overlay */
+.festival-stage[data-festival="christmas"]{position:relative;border-color:#8f252b!important;background:linear-gradient(145deg,#10251d 0%,#080d12 48%,#241014 100%)!important;box-shadow:0 10px 34px rgba(0,0,0,.22)!important}
+.festival-stage[data-festival="christmas"]::before{content:"";position:absolute;inset:13px;z-index:7;pointer-events:none;border:2px solid rgba(213,180,112,.82);border-radius:15px;box-shadow:inset 0 0 0 4px rgba(213,180,112,.12),0 0 0 1px rgba(120,24,31,.72);background:radial-gradient(circle at 0 0,rgba(220,38,38,.95) 0 5px,transparent 6px),radial-gradient(circle at 100% 0,rgba(220,38,38,.95) 0 5px,transparent 6px),radial-gradient(circle at 0 100%,rgba(220,38,38,.95) 0 5px,transparent 6px),radial-gradient(circle at 100% 100%,rgba(220,38,38,.95) 0 5px,transparent 6px)}
+.festival-stage[data-festival="christmas"] .festival-atmosphere{background:radial-gradient(ellipse at 0 0,rgba(22,101,52,.20),transparent 34%),radial-gradient(ellipse at 100% 100%,rgba(127,29,29,.16),transparent 36%)!important}
+.festival-stage[data-festival="christmas"] .festival-atmosphere::after{content:"❄"!important;opacity:.10!important;right:30px!important;top:28px!important}
+.festival-stage[data-festival="christmas"] .festival-badge{border-color:rgba(213,180,112,.42)!important;color:#f6e8c8!important}
+@media(max-width:640px){.festival-stage[data-festival="christmas"]::before{inset:8px;border-radius:11px}}
