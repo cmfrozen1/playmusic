@@ -139,3 +139,26 @@
 .festival-stage[data-festival="christmas"] .festival-atmosphere::after{content:"❄"!important;opacity:.10!important;right:30px!important;top:28px!important}
 .festival-stage[data-festival="christmas"] .festival-badge{border-color:rgba(213,180,112,.42)!important;color:#f6e8c8!important}
 @media(max-width:640px){.festival-stage[data-festival="christmas"]::before{inset:8px;border-radius:11px}}
+
+
+/* Luxury festival frames: restrained metallic detailing and clean artwork area */
+.festival-stage{--frame-metal:rgba(218,190,132,.9);--frame-soft:rgba(218,190,132,.18);--frame-accent:rgba(172,54,54,.95);--frame-bg:#111}
+.festival-stage::before{content:"";position:absolute;inset:15px;z-index:7;pointer-events:none;border:1px solid var(--frame-metal);border-radius:13px;box-shadow:inset 0 0 0 1px var(--frame-soft),inset 0 0 0 5px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.24)}
+.festival-stage::after{content:"";position:absolute;inset:15px;z-index:6;pointer-events:none;border-radius:13px;background:radial-gradient(circle at 0 0,var(--frame-accent) 0 4px,transparent 5px),radial-gradient(circle at 100% 0,var(--frame-accent) 0 4px,transparent 5px),radial-gradient(circle at 0 100%,var(--frame-accent) 0 4px,transparent 5px),radial-gradient(circle at 100% 100%,var(--frame-accent) 0 4px,transparent 5px),linear-gradient(var(--frame-metal),var(--frame-metal)) left 18px top 0/42px 1px no-repeat,linear-gradient(var(--frame-metal),var(--frame-metal)) right 18px top 0/42px 1px no-repeat,linear-gradient(var(--frame-metal),var(--frame-metal)) left 18px bottom 0/42px 1px no-repeat,linear-gradient(var(--frame-metal),var(--frame-metal)) right 18px bottom 0/42px 1px no-repeat;opacity:.9}
+.festival-stage .festival-atmosphere::after{display:none!important}
+.festival-stage[data-festival="original"]::before,.festival-stage[data-festival="original"]::after{display:none}
+.festival-stage[data-festival="christmas"]{--frame-metal:rgba(224,194,132,.95);--frame-soft:rgba(224,194,132,.22);--frame-accent:#a92f37}
+.festival-stage[data-festival="christmas"]::before{inset:13px;border:2px solid var(--frame-metal);box-shadow:inset 0 0 0 4px rgba(224,194,132,.13),inset 0 0 0 6px rgba(0,0,0,.12),0 0 0 1px rgba(90,20,25,.5)}
+.festival-stage[data-festival="christmas"]::after{inset:13px;background:radial-gradient(circle at 0 0,#b82e39 0 5px,transparent 6px),radial-gradient(circle at 100% 0,#b82e39 0 5px,transparent 6px),radial-gradient(circle at 0 100%,#b82e39 0 5px,transparent 6px),radial-gradient(circle at 100% 100%,#b82e39 0 5px,transparent 6px),linear-gradient(90deg,transparent,#d9bd83,transparent) center top/150px 1px no-repeat,linear-gradient(90deg,transparent,#d9bd83,transparent) center bottom/150px 1px no-repeat}
+.festival-stage[data-festival="chinese"]{--frame-metal:#e9c66e;--frame-soft:rgba(233,198,110,.22);--frame-accent:#f2b83f}
+.festival-stage[data-festival="valentine"]{--frame-metal:#d9a4b7;--frame-soft:rgba(217,164,183,.2);--frame-accent:#bd718c}
+.festival-stage[data-festival="songkran"]{--frame-metal:#a9dce3;--frame-soft:rgba(169,220,227,.2);--frame-accent:#62b9c8}
+.festival-stage[data-festival="loykrathong"]{--frame-metal:#d9c18a;--frame-soft:rgba(217,193,138,.2);--frame-accent:#9a7acb}
+.festival-stage[data-festival="halloween"]{--frame-metal:#c99a70;--frame-soft:rgba(201,154,112,.2);--frame-accent:#b56b36}
+.festival-stage[data-festival="newyear"]{--frame-metal:#e7d18c;--frame-soft:rgba(231,209,140,.22);--frame-accent:#c49b42}
+.festival-stage[data-festival="mother"]{--frame-metal:#c7c9df;--frame-soft:rgba(199,201,223,.2);--frame-accent:#9aa9d2}
+.festival-stage[data-festival="father"]{--frame-metal:#a9c5d9;--frame-soft:rgba(169,197,217,.2);--frame-accent:#6e9bb8}
+.festival-stage[data-festival="christmas"] .festival-badge{border-color:rgba(224,194,132,.48)!important;color:#f5e9ce!important}
+.festival-stage[data-festival="chinese"] .festival-badge,.festival-stage[data-festival="newyear"] .festival-badge{border-color:rgba(233,198,110,.42)!important;color:#f8e8bd!important}
+@media(max-width:640px){.festival-stage::before,.festival-stage::after{inset:8px}.festival-stage[data-festival="christmas"]::before,.festival-stage[data-festival="christmas"]::after{inset:8px}}
+@media(prefers-reduced-motion:reduce){.festival-stage::before,.festival-stage::after{transition:none}}
