@@ -15,7 +15,7 @@ export default function Home(){
  async function loadAds(){try{const r=await fetch("/api/ads",{cache:"no-store"});const d=await r.json();const items=(d.items||[]) as Ad[];setAds(items);setAdOrder(shuffleIds(items.map(ad=>ad.id)));setAdIndex(0);if(d.error)notify(d.error);}catch{notify("โหลดรายการโฆษณาไม่สำเร็จ")}}
  useEffect(()=>{loadAds();try{const saved=localStorage.getItem("playmusic-favorites");if(saved)setFavorites(JSON.parse(saved));}catch{}},[]);
  useEffect(()=>{try{localStorage.setItem("playmusic-favorites",JSON.stringify(favorites));}catch{}},[favorites]);
- useEffect(()=>{if(tab!=="ads"||adOrder.length<2||fullscreen||!slideshowPlaying)return;const t=window.setInterval(()=>setAdIndex(i=>{if(i>=adOrder.length-1){setAdOrder(order=>shuffleIds(order,order[i]));return 0;}return i+1;}),7000);return()=>window.clearInterval(t)},[tab,adOrder.length,fullscreen,slideshowPlaying]);
+ useEffect(()=>{if(tab!=="ads"||adOrder.length<2||!slideshowPlaying)return;const t=window.setInterval(()=>setAdIndex(i=>{if(i>=adOrder.length-1){setAdOrder(order=>shuffleIds(order,order[i]));return 0;}return i+1;}),7000);return()=>window.clearInterval(t)},[tab,adOrder.length,slideshowPlaying]);
  useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[]);
  useEffect(()=>{const frame=player.current;if(!frame?.contentWindow)return;frame.contentWindow.postMessage(JSON.stringify({event:"command",func:"setVolume",args:[volume]}),"*")},[volume,current]);
  function addChar(c:string){setQuery(q=>q+c)}
