@@ -31,6 +31,7 @@ function doPost(e) {
     if (!mime.startsWith("image/")) throw new Error("รองรับเฉพาะไฟล์รูปภาพ");
     const blob = Utilities.newBlob(bytes, mime, String(body.name).replace(/[\\/:*?"<>|]/g, "_"));
     const file = DriveApp.getFolderById(DRIVE_FOLDER_ID).createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     // lh5-style image URL used by the slideshow renderer.
     return json_({ ok:true, id:file.getId(), name:file.getName(), url:"https://lh5.googleusercontent.com/d/" + file.getId() });
   } catch (err) { return json_({ ok:false, error:String(err.message || err) }); }
