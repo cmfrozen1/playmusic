@@ -22,8 +22,14 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    if (body.action !== "upload" || !body.base64 || !body.name) {
+    if (body.action === "delete" && !body.id) {
+      return NextResponse.json({ error: "ไม่พบรหัสภาพที่ต้องการลบ" }, { status: 400 });
+    }
+    if (body.action === "upload" && (!body.base64 || !body.name)) {
       return NextResponse.json({ error: "ข้อมูลอัปโหลดไม่ครบ" }, { status: 400 });
+    }
+    if (body.action !== "upload" && body.action !== "delete") {
+      return NextResponse.json({ error: "คำสั่งไม่ถูกต้อง" }, { status: 400 });
     }
     const response = await fetch(GAS_URL, {
       method: "POST",
@@ -34,7 +40,7 @@ export async function POST(req: Request) {
     });
     const data = await response.json();
     if (!response.ok || data.ok === false) {
-      return NextResponse.json({ error: data.error || "Google Apps Script ปฏิเสธการอัปโหลด" }, { status: 502 });
+      return NextResponse.json({ error: data.error || "Google Apps Script ปฏิเสธคำสั่ง" }, { status: 502 });
     }
     return NextResponse.json(data);
   } catch (error) {
