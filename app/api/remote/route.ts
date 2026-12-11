@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-const GAS_URL = "https://script.google.com/macros/s/AKfycbwnUefnH-DWITcm_DrOpz32wl8_QxmaO4O4FXU4tPREF4r5fF6QFmEzbRaDh--q9ekn/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbyt1kZ2uTUlux6Q4MOseF4DzVvMIHw5v7ZBLjhHrHinbypBHAOEXrlpt89SoNmKMOn8/exec";
 export async function GET(req:NextRequest){
   try {
     const params=new URLSearchParams(req.nextUrl.searchParams);
