@@ -98,8 +98,8 @@ export default function Remote(){
    const r=await fetch("/api/youtube?q="+encodeURIComponent(query));
    const d=await r.json();
    if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
-   setResults(d.items||[]);if(!d.items?.length)setMessage("ไม่พบเพลงที่ค้นหา");
-  }catch(e){setMessage(e instanceof Error?e.message:"ค้นหาไม่สำเร็จ");}
+   setResults(d.items||[]);if(d.items?.length){setMessage("ค้นหาเสร็จแล้ว · พบ "+d.items.length+" เพลง");void announce("ค้นหาเสร็จแล้ว พบเพลง "+d.items.length+" รายการค่ะ");}else{setMessage("ไม่พบเพลงที่ค้นหา");void announce("ไม่พบเพลงที่ค้นหาค่ะ");}
+  }catch(e){const error=e instanceof Error?e.message:"ค้นหาไม่สำเร็จ";setMessage(error);void announce("ขออภัยค่ะ ค้นหาเพลงไม่สำเร็จ");}
   finally{setBusy(false);}
  }
  return <main className="min-h-screen bg-[#070b16] text-white">
