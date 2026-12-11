@@ -13,7 +13,7 @@ export default function Home(){
  const [clockTime,setClockTime]=useState("--:--:--"),[clockDate,setClockDate]=useState(""),[weather,setWeather]=useState<{temperature:number;code:number}|null>(null),[soundEnabled,setSoundEnabled]=useState(true);
  const speakAnnouncement=async(message:string,force=false)=>{
   if(!soundEnabled&&!force)return;
-  const wasPlaying=Boolean(current&&playerState.current===1);
+  const wasPlaying=playerState.current===1;
   if(wasPlaying)player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}),"*");
   resumeMusicAfterAnnouncement.current=wasPlaying;
   try{
