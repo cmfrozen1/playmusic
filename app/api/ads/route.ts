@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 export async function GET() {
- const url = process.env.GAS_WEB_APP_URL;
+ const url = process.env.GAS_WEB_APP_URL || "https://script.google.com/macros/s/AKfycbzTi7zZjq7-Z0I9st3pHiPTJ6zU0SHIUkiGUsqp3OOduc2iVoqUawajfgqh56eG4ARO/exec";
  if (!url) return NextResponse.json({ items: [], configured:false });
  try { const r = await fetch(url, { cache:"no-store" }); const data = await r.json(); return NextResponse.json({ items:data.items || [], configured:true }); }
  catch { return NextResponse.json({ items:[], configured:true, error:"ไม่สามารถอ่านรายการโฆษณาจาก Google Drive ได้" }, {status:502}); }
