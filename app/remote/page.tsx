@@ -11,7 +11,7 @@ export default function Remote(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("กำลังเชื่อมต่อสถานี...");
  const [lastSync,setLastSync]=useState("");
- const [volume,setVolume]=useState(70);
+ const [volume,setVolume]=useState(70);\n const [muted,setMuted]=useState(false);
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
  const load=useCallback(async(k:string)=>{
@@ -19,7 +19,7 @@ export default function Remote(){
   const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
-  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));
+  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
@@ -31,11 +31,11 @@ export default function Remote(){
   const t=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
   return()=>clearInterval(t);
  },[load]);
- async function save(nextCurrent:Song|null,nextQueue:Song[],successMessage="ส่งคำสั่งไปยังสถานีหลักแล้ว",announcement?:string,nextVolume=volume){
+ async function save(nextCurrent:Song|null,nextQueue:Song[],successMessage="ส่งคำสั่งไปยังสถานีหลักแล้ว",announcement?:string,nextVolume=volume,nextMuted=muted){
   if(!key||savingRef.current)return;
   savingRef.current=true;setBusy(true);setMessage("กำลังส่งข้อมูลไปยังสถานีหลัก...");
   try{
-   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume,...(announcement?{announcement:{id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text:announcement}}:{})}})});
+   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume,muted:nextMuted,...(announcement?{announcement:{id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text:announcement}}:{})}})});
    const d=await r.json().catch(()=>({ok:false,error:"เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON"}));
    if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล");
    let confirmed=d.state;
@@ -70,7 +70,7 @@ export default function Remote(){
   adjustingVolumeRef.current=false;
   void save(current,queue,"ปรับระดับเสียงแล้ว",`${direction}ค่ะ ระดับเสียง ${next} เปอร์เซ็นต์`,next);
  }
- function changeVolume(delta:number){changeVolumeTo(volume+delta);}
+ function changeVolume(delta:number){changeVolumeTo(volume+delta);}\n function toggleMute(){const nextMuted=!muted;void save(current,queue,nextMuted?"ปิดเสียงชั่วคราวแล้ว":"เปิดเสียงกลับมาแล้ว",nextMuted?"ปิดเสียงเพลงชั่วคราวแล้วค่ะ":"เปิดเสียงเพลงกลับมาแล้วค่ะ",volume,nextMuted);}
  function removeSong(song:Song){
   void save(current,queue.filter(x=>x.id!==song.id),"ลบเพลงออกจากคิวแล้ว",`ลบเพลง ${song.title} ออกจากคิวแล้วค่ะ`);
  }
@@ -117,7 +117,7 @@ export default function Remote(){
     </article>)}</div>}
    </section>
    <section className="mb-5 rounded-3xl border border-indigo-300/20 bg-gradient-to-r from-indigo-500/15 to-fuchsia-500/10 p-4 sm:p-5">
-    <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">🔊 ควบคุมระดับเสียง</h2><p className="mt-1 text-[11px] text-slate-400">ปรับเสียงเครื่องเล่นเพลงบนสถานีหลัก</p></div><span className="rounded-xl border border-indigo-300/20 bg-black/20 px-3 py-2 text-lg font-black tabular-nums text-indigo-100">{volume}%</span></div>
+    <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-bold">🔊 ควบคุมระดับเสียง</h2><p className="mt-1 text-[11px] text-slate-400">ปรับเสียงเครื่องเล่นเพลงบนสถานีหลัก</p></div><div className="flex items-center gap-2"><span className="rounded-xl border border-indigo-300/20 bg-black/20 px-3 py-2 text-lg font-black tabular-nums text-indigo-100">{muted?"ปิดเสียง":volume+"%"}</span><button type="button" disabled={busy} onClick={toggleMute} className={"rounded-xl border px-3 py-2 text-xs font-bold "+(muted?"border-amber-300/30 bg-amber-400/15 text-amber-200":"border-white/10 bg-black/20 text-slate-200")} aria-label={muted?"เปิดเสียง":"ปิดเสียงชั่วคราว"}>{muted?"🔈 เปิดเสียง":"🔇 ปิดเสียง"}</button></div></div>
     <div className="flex items-center gap-3"><button type="button" disabled={busy||volume<=0} onClick={()=>changeVolume(-10)} className="grid h-12 w-14 place-items-center rounded-xl border border-white/10 bg-black/20 text-2xl font-bold hover:bg-white/10 disabled:opacity-30" aria-label="ลดเสียง">−</button><input type="range" min="0" max="100" step="1" value={volume} disabled={busy} onPointerDown={()=>{adjustingVolumeRef.current=true;}} onPointerUp={e=>changeVolumeTo(Number(e.currentTarget.value))} onPointerCancel={e=>changeVolumeTo(Number(e.currentTarget.value))} onBlur={e=>{if(adjustingVolumeRef.current)changeVolumeTo(Number(e.currentTarget.value));}} onKeyDown={()=>{adjustingVolumeRef.current=true;}} onKeyUp={e=>changeVolumeTo(Number(e.currentTarget.value))} onChange={e=>{adjustingVolumeRef.current=true;setVolume(Number(e.target.value));}} aria-label="เลื่อนเพื่อปรับระดับเสียง" style={{touchAction:"pan-y"}} className="h-3 min-w-0 flex-1 cursor-pointer accent-indigo-400 disabled:opacity-40"/><button type="button" disabled={busy||volume>=100} onClick={()=>changeVolume(10)} className="grid h-12 w-14 place-items-center rounded-xl bg-indigo-500 text-2xl font-bold hover:bg-indigo-400 disabled:opacity-30" aria-label="เพิ่มเสียง">＋</button></div>
     <p className="mt-2 text-center text-[10px] text-slate-500">ลากแถบเลื่อนเพื่อปรับเสียงได้ละเอียด หรือกด − / ＋ ทีละ 10%</p>
    </section>
