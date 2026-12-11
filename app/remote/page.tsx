@@ -11,7 +11,8 @@ export default function Remote(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("กำลังเชื่อมต่อสถานี...");
  const [lastSync,setLastSync]=useState("");
- const [volume,setVolume]=useState(70);\n const [muted,setMuted]=useState(false);
+ const [volume,setVolume]=useState(70);
+ const [muted,setMuted]=useState(false);
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
  const load=useCallback(async(k:string)=>{
@@ -70,7 +71,8 @@ export default function Remote(){
   adjustingVolumeRef.current=false;
   void save(current,queue,"ปรับระดับเสียงแล้ว",`${direction}ค่ะ ระดับเสียง ${next} เปอร์เซ็นต์`,next);
  }
- function changeVolume(delta:number){changeVolumeTo(volume+delta);}\n function toggleMute(){const nextMuted=!muted;void save(current,queue,nextMuted?"ปิดเสียงชั่วคราวแล้ว":"เปิดเสียงกลับมาแล้ว",nextMuted?"ปิดเสียงเพลงชั่วคราวแล้วค่ะ":"เปิดเสียงเพลงกลับมาแล้วค่ะ",volume,nextMuted);}
+ function changeVolume(delta:number){changeVolumeTo(volume+delta);}
+ function toggleMute(){const nextMuted=!muted;void save(current,queue,nextMuted?"ปิดเสียงชั่วคราวแล้ว":"เปิดเสียงกลับมาแล้ว",nextMuted?"ปิดเสียงเพลงชั่วคราวแล้วค่ะ":"เปิดเสียงเพลงกลับมาแล้วค่ะ",volume,nextMuted);}
  function removeSong(song:Song){
   void save(current,queue.filter(x=>x.id!==song.id),"ลบเพลงออกจากคิวแล้ว",`ลบเพลง ${song.title} ออกจากคิวแล้วค่ะ`);
  }
