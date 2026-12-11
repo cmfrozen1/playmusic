@@ -30,73 +30,114 @@ const DB_TABLE_INFO = [
  * Safe to run repeatedly: preserves existing data and only adds missing sheets/headers.
  */
 function initdatabase() {
-  const props = PropertiesService.getScriptProperties();
-  let ss = null;
-  const savedId = props.getProperty(DB_PROP);
-  if (savedId) {
-    try { ss = SpreadsheetApp.openById(savedId); } catch (err) { ss = null; }
-  }
-  if (!ss) {
-    ss = SpreadsheetApp.create("PLAYMUSIC STATION - Database");
-    props.setProperty(DB_PROP, ss.getId());
-  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let ss = null;
+    const savedId = props.getProperty(DB_PROP);
 
-  // สร้าง/ซ่อมทุกชีต พร้อมหัวคอลัมน์และรูปแบบตาราง
-  Object.keys(DB_SCHEMA).forEach(function(name) {
-    const sh = ss.getSheetByName(name) || ss.insertSheet(name);
-    const headers = DB_SCHEMA[name];
-    if (sh.getMaxColumns() < headers.length) {
-      sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+    // เปิดฐานข้อมูลเดิมก่อน หากยังไม่มีจึงสร้างไฟล์ใหม่
+    if (savedId) {
+      try {
+        ss = SpreadsheetApp.openById(savedId);
+      } catch (openError) {
+        console.log("เปิดฐานข้อมูลเดิมไม่ได้ จะสร้างใหม่: " + openError);
+      }
     }
-    if (sh.getLastRow() === 0) {
-      sh.getRange(1, 1, 1, headers.length).setValues([headers]);
-    } else {
-      const existing = sh.getRange(1, 1, 1, headers.length).getValues()[0];
-      headers.forEach(function(h, i) {
-        if (String(existing[i] || "").trim() !== h) sh.getRange(1, i + 1).setValue(h);
+    if (!ss) {
+      ss = SpreadsheetApp.create("PLAYMUSIC STATION - Database");
+      props.setProperty(DB_PROP, ss.getId());
+    }
+
+    // สร้างทุกชีตและหัวคอลัมน์ โดยไม่ลบข้อมูลเดิม
+    Object.keys(DB_SCHEMA).forEach(function(name) {
+      let sh = ss.getSheetByName(name);
+      if (!sh) sh = ss.insertSheet(name);
+      const headers = DB_SCHEMA[name];
+
+      if (sh.getMaxColumns() < headers.length) {
+        sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+      }
+      const currentHeaders = sh.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+      headers.forEach(function(header, index) {
+        if (String(currentHeaders[index] || "").trim() !== header) {
+          sh.getRange(1, index + 1).setValue(header);
+        }
       });
+      formatDatabaseSheet_(sh, name, headers.length);
+      console.log("พร้อมใช้งานตาราง: " + name);
+    });
+
+    // เตรียมสถานะเริ่มต้นของรีโมต
+    const stateSheet = ss.getSheetByName("RemoteState");
+    if (stateSheet.getLastRow() < 2) {
+      stateSheet.getRange(2, 1, 1, 3).setValues([[
+        "state", JSON.stringify({current:null, queue:[], updatedAt:Date.now()}), new Date()
+      ]]);
     }
-    formatDatabaseSheet_(sh, name, headers.length);
-  });
 
-  const stateSheet = ss.getSheetByName("RemoteState");
-  if (stateSheet.getLastRow() < 2) {
-    stateSheet.getRange(2, 1, 1, 3).setValues([[
-      "state", JSON.stringify({current:null,queue:[],updatedAt:Date.now()}), new Date()
-    ]]);
-  } else if (!stateSheet.getRange(2, 2).getValue()) {
-    stateSheet.getRange(2, 2).setValue(JSON.stringify({current:null,queue:[],updatedAt:Date.now()}));
+    // เพิ่มค่าตั้งต้นเฉพาะรายการที่ยังไม่มี
+    const settings = ss.getSheetByName("Settings");
+    const defaults = [
+      ["stationName", "CM Music Station", new Date()],
+      ["syncIntervalMs", "2500", new Date()]
+    ];
+    const existingKeys = settings.getLastRow() > 1
+      ? settings.getRange(2, 1, settings.getLastRow() - 1, 1).getDisplayValues().flat()
+      : [];
+    defaults.forEach(function(row) {
+      if (existingKeys.indexOf(row[0]) === -1) settings.appendRow(row);
+    });
+
+    // ใส่คำอธิบายตารางและหัวคอลัมน์
+    const info = ss.getSheetByName("DatabaseInfo");
+    if (info.getLastRow() > 1) {
+      info.getRange(2, 1, info.getLastRow() - 1, 4).clearContent();
+    }
+    info.getRange(2, 1, DB_TABLE_INFO.length, 4).setValues(DB_TABLE_INFO);
+    formatDatabaseSheet_(info, "DatabaseInfo", 4);
+
+    // สร้าง Remote Key สำหรับ QR รีโมต
+    let key = props.getProperty(KEY_PROP);
+    if (!key) {
+      key = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+      props.setProperty(KEY_PROP, key);
+    }
+
+    // ซิงก์ข้อมูลเริ่มต้นแยกจากการสร้างตาราง เพื่อไม่ให้ความผิดพลาดส่วนนี้
+    // ทำให้เข้าใจผิดว่าฐานข้อมูลไม่ได้ถูกสร้าง
+    try {
+      syncDatabaseTables_({current:null, queue:[], updatedAt:Date.now()}, "database_initialized");
+    } catch (syncError) {
+      console.log("สร้างตารางแล้ว แต่ซิงก์ข้อมูลเริ่มต้นไม่สำเร็จ: " + syncError);
+    }
+
+    SpreadsheetApp.flush();
+    const result = {
+      ok: true,
+      message: "สร้างฐานข้อมูล PLAYMUSIC และหัวคอลัมน์ครบแล้ว",
+      spreadsheetId: ss.getId(),
+      spreadsheetUrl: ss.getUrl(),
+      tables: Object.keys(DB_SCHEMA),
+      remoteKey: key
+    };
+
+    // แสดง URL ใน Execution log เพื่อให้เปิดฐานข้อมูลได้ทันที
+    console.log("========================================");
+    console.log("PLAYMUSIC DATABASE CREATED SUCCESSFULLY");
+    console.log("เปิดฐานข้อมูล: " + result.spreadsheetUrl);
+    console.log("ตาราง: " + result.tables.join(", "));
+    console.log("========================================");
+    Logger.log(JSON.stringify(result));
+    return result;
+  } catch (error) {
+    console.error("initdatabase() FAILED: " + (error.stack || error));
+    Logger.log("ERROR initdatabase(): " + (error.stack || error));
+    throw error;
+  } finally {
+    lock.releaseLock();
   }
-
-  const settings = ss.getSheetByName("Settings");
-  const defaults = [["stationName","CM Music Station",new Date()],["syncIntervalMs","2500",new Date()]];
-  const existingKeys = settings.getLastRow() > 1
-    ? settings.getRange(2,1,settings.getLastRow()-1,1).getValues().flat().map(String) : [];
-  defaults.forEach(function(row) {
-    if (existingKeys.indexOf(row[0]) === -1) settings.appendRow(row);
-  });
-
-  const info = ss.getSheetByName("DatabaseInfo");
-  if (info.getLastRow() > 1) info.getRange(2,1,info.getLastRow()-1,4).clearContent();
-  info.getRange(2,1,DB_TABLE_INFO.length,4).setValues(DB_TABLE_INFO);
-  formatDatabaseSheet_(info, "DatabaseInfo", 4);
-
-  let key = props.getProperty(KEY_PROP);
-  if (!key) {
-    key = Utilities.getUuid().replace(/-/g,"") + Utilities.getUuid().replace(/-/g,"");
-    props.setProperty(KEY_PROP,key);
-  }
-
-  const state = readState_();
-  syncDatabaseTables_(state, "database_initialized");
-  return {
-    ok:true,
-    message:"สร้าง/ตรวจสอบตารางและหัวคอลัมน์ PLAYMUSIC ครบแล้ว",
-    spreadsheetId:ss.getId(),
-    spreadsheetUrl:ss.getUrl(),
-    tables:Object.keys(DB_SCHEMA),
-    remoteKey:key
-  };
 }
 
 /** จัดรูปแบบหัวตาราง ตัวกรอง ความกว้างคอลัมน์ และแช่แข็งแถวหัวตาราง */
