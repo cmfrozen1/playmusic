@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-const GAS_URL = process.env.GAS_WEB_APP_URL || "https://script.google.com/macros/s/AKfycbzTi7zZjq7-Z0I9st3pHiPTJ6zU0SHIUkiGUsqp3OOduc2iVoqUawajfgqh56eG4ARO/exec";
+const GAS_URL = process.env.GAS_WEB_APP_URL || "https://script.google.com/macros/s/AKfycbwnUefnH-DWITcm_DrOpz32wl8_QxmaO4O4FXU4tPREF4r5fF6QFmEzbRaDh--q9ekn/exec";
 
 export async function GET() {
   try {
