@@ -76,7 +76,42 @@ export default function Home(){
  useEffect(()=>{try{localStorage.setItem("playmusic-favorites",JSON.stringify(favorites));}catch{}},[favorites]);
  useEffect(()=>{if(tab!=="ads"||adOrder.length<2||!slideshowPlaying)return;const t=window.setInterval(()=>setAdIndex(i=>{if(i>=adOrder.length-1){setAdOrder(order=>shuffleIds(order,order[i]));return 0;}return i+1;}),7000);return()=>window.clearInterval(t)},[tab,adOrder.length,slideshowPlaying]);
  useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[]);
- useEffect(()=>{const onMessage=(event:MessageEvent)=>{if(!event.origin.includes("youtube.com"))return;let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}if(data?.event==="onStateChange"&&typeof data.info==="number")playerState.current=data.info;if(data?.event==="infoDelivery"&&typeof data.info?.playerState==="number")playerState.current=data.info.playerState;};window.addEventListener("message",onMessage);const frame=player.current;if(frame?.contentWindow)frame.contentWindow.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"]}),"*");return()=>window.removeEventListener("message",onMessage);},[current]);
+ const advancingQueueRef=useRef(false),lastEndedSongRef=useRef("");
+ useEffect(()=>{lastEndedSongRef.current="";},[current?.id]);
+ useEffect(()=>{
+  let alive=true;
+  const register=()=>{const target=player.current?.contentWindow;if(target)target.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"]}),"*");};
+  const onMessage=(event:MessageEvent)=>{
+   let host="";try{host=new URL(event.origin).hostname;}catch{return;}
+   if(!/(^|\\.)youtube(-nocookie)?\\.com$/i.test(host))return;
+   let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}
+   const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
+   if(state===null)return;
+   playerState.current=state;
+   if(state!==0||!current?.id||lastEndedSongRef.current===current.id||advancingQueueRef.current)return;
+   lastEndedSongRef.current=current.id;
+   if(!remoteQueue.length){notify("เพลงจบแล้ว · ไม่มีเพลงถัดไปในคิว");return;}
+   const [nextSong,...remainingQueue]=remoteQueue;
+   advancingQueueRef.current=true;
+   void (async()=>{
+    try{
+     const response=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,state:{current:nextSong,queue:remainingQueue,volume,muted:remoteMuted}})});
+     const result=await response.json();
+     if(!response.ok||!result.ok)throw new Error(result.error||"ส่งเพลงถัดไปไม่สำเร็จ");
+     if(!alive)return;
+     setCurrent(result.state?.current||nextSong);
+     setRemoteQueue(result.state?.queue||remainingQueue);
+     notify("กำลังเล่นเพลงถัดไป · "+nextSong.title);
+    }catch(error){
+     lastEndedSongRef.current="";
+     notify(error instanceof Error?error.message:"ไม่สามารถเล่นเพลงถัดไปได้");
+    }finally{advancingQueueRef.current=false;}
+   })();
+  };
+  window.addEventListener("message",onMessage);
+  register();const retry1=window.setTimeout(register,350),retry2=window.setTimeout(register,1000),retry3=window.setTimeout(register,2200);
+  return()=>{alive=false;window.removeEventListener("message",onMessage);window.clearTimeout(retry1);window.clearTimeout(retry2);window.clearTimeout(retry3);};
+ },[current,remoteQueue,remoteKey,volume,remoteMuted]);
  useEffect(()=>{const applyVolume=()=>{const target=player.current?.contentWindow;if(!target)return;const send=(func:string,args:any[]=[])=>target.postMessage(JSON.stringify({event:"command",func,args}),"*");send(remoteMuted?"mute":"unMute");send("setVolume",[volume]);};applyVolume();const retry1=window.setTimeout(applyVolume,350);const retry2=window.setTimeout(applyVolume,1000);const retry3=window.setTimeout(applyVolume,2200);return()=>{window.clearTimeout(retry1);window.clearTimeout(retry2);window.clearTimeout(retry3);};},[volume,remoteMuted,current]);
  function addChar(c:string){setQuery(q=>q+c)}
  function playSong(song:Song){setCurrent(song);setSongs(prev=>[song,...prev.filter(x=>x.id!==song.id)]);}
