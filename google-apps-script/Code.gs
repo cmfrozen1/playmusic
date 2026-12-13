@@ -258,10 +258,11 @@ function readState_(){
   if(!sh) throw new Error("ไม่พบตาราง RemoteState กรุณารัน initdatabase()");
   const raw=sh.getRange(2,2).getValue();
   const state=raw ? JSON.parse(raw) : {};
+  // RemoteState.queue is the source of truth. An explicit empty array means
+  // the queue was consumed and must stay empty; never resurrect stale mirror rows.
   let queue=Array.isArray(state.queue) ? state.queue : [];
-  // Recover queue entries from the PlayQueue sheet if the JSON state is empty.
-  // This keeps the remote and station in sync when the mirror table contains queued songs.
-  if(!queue.length){
+  // Only recover from PlayQueue for legacy state records that have no queue field.
+  if(!Array.isArray(state.queue)){
     const queueSheet=ss.getSheetByName("PlayQueue");
     if(queueSheet && queueSheet.getLastRow()>1){
       queue=queueSheet.getRange(2,1,queueSheet.getLastRow()-1,6).getValues()
