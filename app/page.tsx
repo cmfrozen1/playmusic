@@ -83,7 +83,7 @@ export default function Home(){
   const register=()=>{const target=player.current?.contentWindow;if(target)target.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"]}),"*");};
   const onMessage=(event:MessageEvent)=>{
    let host="";try{host=new URL(event.origin).hostname;}catch{return;}
-   if(!/(^|\\.)youtube(-nocookie)?\\.com$/i.test(host))return;
+   if(!/(^|\.)youtube(-nocookie)?\.com$/i.test(host))return;
    let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}
    const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
    if(state===null)return;
