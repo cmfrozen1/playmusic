@@ -25,12 +25,29 @@ export default function Remote(){
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
  useEffect(()=>{
-  const k=new URLSearchParams(location.search).get("key")||"";
-  setKey(k);
-  if(!k){setMessage("ไม่พบรหัสรีโมต กรุณาสแกน QR จากหน้าจอสถานี");return;}
-  load(k).catch(e=>setMessage(e.message));
-  const t=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
-  return()=>clearInterval(t);
+  let alive=true;
+  let timer:number|undefined;
+  const connect=async()=>{
+   try{
+    let k=new URLSearchParams(location.search).get("key")||"";
+    if(!k){
+     setMessage("กำลังขอรหัสเชื่อมต่อจากสถานีหลัก...");
+     const bootstrap=await fetch("/api/remote?action=bootstrap",{cache:"no-store"});
+     const data=await bootstrap.json();
+     if(!bootstrap.ok||!data.ok||!data.remoteKey)throw new Error(data.error||"ไม่พบรหัสรีโมต กรุณาตรวจสอบฐานข้อมูลสถานีหลัก");
+     k=data.remoteKey;
+    }
+    if(!alive)return;
+    setKey(k);
+    await load(k);
+    if(!alive)return;
+    timer=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
+   }catch(e){
+    if(alive)setMessage(e instanceof Error?e.message:"เชื่อมต่อสถานีไม่สำเร็จ");
+   }
+  };
+  void connect();
+  return()=>{alive=false;if(timer)clearInterval(timer);};
  },[load]);
  async function save(nextCurrent:Song|null,nextQueue:Song[],successMessage="ส่งคำสั่งไปยังสถานีหลักแล้ว",announcement?:string,nextVolume=volume,nextMuted=muted){
   if(!key||savingRef.current)return;
