@@ -83,28 +83,43 @@ export default function Home(){
   const register=()=>{const target=player.current?.contentWindow;if(target)target.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"]}),"*");};
   const onMessage=(event:MessageEvent)=>{
    let host="";try{host=new URL(event.origin).hostname;}catch{return;}
-   if(!/(^|\.)youtube(-nocookie)?\.com$/i.test(host))return;
+   if(!/(^|\\.)youtube(-nocookie)?\\.com$/i.test(host))return;
    let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}
    const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
    if(state===null)return;
    playerState.current=state;
    if(state!==0||!current?.id||lastEndedSongRef.current===current.id||advancingQueueRef.current)return;
-   lastEndedSongRef.current=current.id;
-   if(!remoteQueue.length){notify("เพลงจบแล้ว · ไม่มีเพลงถัดไปในคิว");return;}
-   const [nextSong,...remainingQueue]=remoteQueue;
+   const endedSongId=current.id;
+   lastEndedSongRef.current=endedSongId;
    advancingQueueRef.current=true;
    void (async()=>{
     try{
-     const response=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,state:{current:nextSong,queue:remainingQueue,volume,muted:remoteMuted}})});
+     // Always read the authoritative queue from the remote database before advancing.
+     const stateResponse=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey),{cache:"no-store"});
+     const stateResult=await stateResponse.json();
+     if(!stateResponse.ok||!stateResult.ok||!stateResult.state)throw new Error(stateResult.error||"อ่านคิวเพลงจากรีโมตไม่สำเร็จ");
+     if(!alive)return;
+     const latest=stateResult.state;
+     const latestCurrent=(latest.current||null) as Song|null;
+     const latestQueue=(latest.queue||[]) as Song[];
+     // A remote user may have changed the current song while the previous one was ending.
+     if(latestCurrent?.id&&latestCurrent.id!==endedSongId){
+      setCurrent(latestCurrent);setRemoteQueue(latestQueue);return;
+     }
+     if(!latestQueue.length){
+      setRemoteQueue([]);notify("เพลงจบแล้ว · คิวเพลงจากรีโมตหมดแล้ว");return;
+     }
+     const [nextSong,...remainingQueue]=latestQueue;
+     const response=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,state:{current:nextSong,queue:remainingQueue,volume:typeof latest.volume==="number"?latest.volume:volume,muted:typeof latest.muted==="boolean"?latest.muted:remoteMuted}})});
      const result=await response.json();
      if(!response.ok||!result.ok)throw new Error(result.error||"ส่งเพลงถัดไปไม่สำเร็จ");
      if(!alive)return;
      setCurrent(result.state?.current||nextSong);
      setRemoteQueue(result.state?.queue||remainingQueue);
-     notify("กำลังเล่นเพลงถัดไป · "+nextSong.title);
+     notify("รับเพลงถัดไปจากคิวรีโมต · "+nextSong.title);
     }catch(error){
      lastEndedSongRef.current="";
-     notify(error instanceof Error?error.message:"ไม่สามารถเล่นเพลงถัดไปได้");
+     notify(error instanceof Error?error.message:"ไม่สามารถเล่นเพลงถัดไปจากรีโมตได้");
     }finally{advancingQueueRef.current=false;}
    })();
   };
