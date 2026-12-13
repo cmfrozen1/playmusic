@@ -258,16 +258,27 @@ function readState_(){
   if(!sh) throw new Error("ไม่พบตาราง RemoteState กรุณารัน initdatabase()");
   const raw=sh.getRange(2,2).getValue();
   const state=raw ? JSON.parse(raw) : {};
+  let queue=Array.isArray(state.queue) ? state.queue : [];
+  // Recover queue entries from the PlayQueue sheet if the JSON state is empty.
+  // This keeps the remote and station in sync when the mirror table contains queued songs.
+  if(!queue.length){
+    const queueSheet=ss.getSheetByName("PlayQueue");
+    if(queueSheet && queueSheet.getLastRow()>1){
+      queue=queueSheet.getRange(2,1,queueSheet.getLastRow()-1,6).getValues()
+        .filter(function(row){return row[1] && row[2];})
+        .sort(function(a,b){return (Number(a[0])||0)-(Number(b[0])||0);})
+        .map(function(row){return {id:String(row[1]),title:String(row[2]),channel:String(row[3]||""),thumbnail:String(row[4]||"")};});
+    }
+  }
   return Object.assign({}, state, {
     current:state.current || null,
-    queue:Array.isArray(state.queue) ? state.queue : [],
+    queue:queue,
     volume:typeof state.volume === "number" ? Math.max(0, Math.min(100, state.volume)) : 70,
     muted:typeof state.muted === "boolean" ? state.muted : false,
     announcement:state.announcement || null,
     updatedAt:state.updatedAt || 0
   });
 }
-
 function writeState_(state){
   const id=PropertiesService.getScriptProperties().getProperty(DB_PROP);
   if(!id) throw new Error("ยังไม่ได้สร้างฐานข้อมูล กรุณารัน initdatabase()");
