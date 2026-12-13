@@ -80,7 +80,15 @@ export default function Home(){
  useEffect(()=>{lastEndedSongRef.current="";},[current?.id]);
  useEffect(()=>{
   let alive=true;
-  const register=()=>{const target=player.current?.contentWindow;if(target)target.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"]}),"*");};
+  const playerMessageId="cm-music-player";
+  const register=()=>{
+   const target=player.current?.contentWindow;
+   if(!target)return;
+   // Complete the YouTube iframe API handshake before subscribing to player events.
+   target.postMessage(JSON.stringify({event:"listening",id:playerMessageId,channel:"widget"}),"*");
+   target.postMessage(JSON.stringify({event:"command",func:"addEventListener",args:["onStateChange"],id:playerMessageId,channel:"widget"}),"*");
+   target.postMessage(JSON.stringify({event:"command",func:"getPlayerState",args:[],id:playerMessageId,channel:"widget"}),"*");
+  };
   const onMessage=(event:MessageEvent)=>{
    let host="";try{host=new URL(event.origin).hostname;}catch{return;}
    if(!/(^|\.)youtube(-nocookie)?\.com$/i.test(host))return;
@@ -126,7 +134,7 @@ export default function Home(){
   window.addEventListener("message",onMessage);
   register();const retry1=window.setTimeout(register,350),retry2=window.setTimeout(register,1000),retry3=window.setTimeout(register,2200);
   // Backup detection: poll YouTube player state in case onStateChange is missed.
-  const poll=window.setInterval(()=>{const target=player.current?.contentWindow;if(target)target.postMessage(JSON.stringify({event:"command",func:"getPlayerState",args:[]}),"*");},1000);
+  const poll=window.setInterval(()=>{const target=player.current?.contentWindow;if(target){target.postMessage(JSON.stringify({event:"listening",id:playerMessageId,channel:"widget"}),"*");target.postMessage(JSON.stringify({event:"command",func:"getPlayerState",args:[],id:playerMessageId,channel:"widget"}),"*");}},1000);
   return()=>{alive=false;window.removeEventListener("message",onMessage);window.clearTimeout(retry1);window.clearTimeout(retry2);window.clearTimeout(retry3);window.clearInterval(poll);};
  },[current,remoteQueue,remoteKey,volume,remoteMuted]);
  useEffect(()=>{const applyVolume=()=>{const target=player.current?.contentWindow;if(!target)return;const send=(func:string,args:any[]=[])=>target.postMessage(JSON.stringify({event:"command",func,args}),"*");send(remoteMuted?"mute":"unMute");send("setVolume",[volume]);};applyVolume();const retry1=window.setTimeout(applyVolume,350);const retry2=window.setTimeout(applyVolume,1000);const retry3=window.setTimeout(applyVolume,2200);return()=>{window.clearTimeout(retry1);window.clearTimeout(retry2);window.clearTimeout(retry3);};},[volume,remoteMuted,current]);
