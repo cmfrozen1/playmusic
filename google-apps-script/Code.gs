@@ -254,7 +254,7 @@ function doPost(e) {
         const root=readState_();
         const stationId=String(body.stationId||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,80);
         const separate=root.mode==="separate" && stationId;
-        const old=separate ? ((root.stations||{})[stationId] || emptyStationState_()) : root;
+        const old=separate ? ((root.stations||{})[stationId] || seedStationState_(root)) : root;
         const incoming = body.state || {};
         const next={
           current:incoming.current !== undefined ? incoming.current : old.current,
@@ -322,11 +322,12 @@ function readFavorites_() {
 }
 
 function emptyStationState_(){return {current:null,queue:[],volume:70,muted:false,announcement:null,playbackStatus:"ไม่ได้ใช้งาน",currentTime:0,duration:0,heartbeatAt:0,updatedAt:0};}
+function seedStationState_(root){return {current:root.current||null,queue:Array.isArray(root.queue)?root.queue:[],volume:typeof root.volume==="number"?root.volume:70,muted:Boolean(root.muted),announcement:root.announcement||null,playbackStatus:root.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(root.currentTime)||0,duration:Number(root.duration)||0,heartbeatAt:0,updatedAt:Date.now()};}
 function readStationState_(stationId){
   const root=readState_();
   const id=String(stationId||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,80);
   if(root.mode!=="separate"||!id) return Object.assign({},root,{mode:root.mode||"sync",stationId:id});
-  const station=(root.stations||{})[id]||emptyStationState_();
+  const station=(root.stations||{})[id]||seedStationState_(root);
   return Object.assign({},station,{mode:"separate",stationId:id});
 }
 
