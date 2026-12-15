@@ -226,7 +226,7 @@ function doPost(e) {
       const lock=LockService.getScriptLock(); lock.waitLock(10000);
       try {
         const root=readState_(), separate=root.mode==="separate";
-        const target=separate ? ((root.stations||{})[stationId]||emptyStationState_()) : root;
+        const target=separate ? ((root.stations||{})[stationId]||seedStationState_(root)) : root;
         const now=Date.now(), owner=String(target.leaderId||""), at=Number(target.leaderAt)||0;
         const isLeader=!owner||owner===stationId||(now-at)>15000;
         if(isLeader){
