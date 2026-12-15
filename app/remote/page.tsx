@@ -16,6 +16,10 @@ export default function Remote(){
  const [volume,setVolume]=useState(70);
  const [muted,setMuted]=useState(false);
  const [playback,setPlayback]=useState({status:"ไม่ได้ใช้งาน",currentTime:0,duration:0,heartbeatAt:0});
+ const [statusClock,setStatusClock]=useState(Date.now());
+ useEffect(()=>{const timer=window.setInterval(()=>setStatusClock(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
+ const heartbeatOnline=playback.heartbeatAt>0&&(statusClock-playback.heartbeatAt)<20000;
+ const stationStatus=!heartbeatOnline?"ออฟไลน์":playback.status==="ใช้งานอยู่"?"ใช้งานอยู่":playback.status==="หยุดเพลง"?"หยุดเพลง":playback.status==="ปิดเพลง"?"ปิดเพลง":"ออนไลน์ · พร้อมใช้งาน";
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
  const load=useCallback(async(k:string)=>{
@@ -127,7 +131,7 @@ export default function Remote(){
      {current?.thumbnail?<img src={current.thumbnail} alt="" className="h-16 w-24 rounded-xl object-cover shadow-lg"/>:<div className="grid h-16 w-24 place-items-center rounded-xl bg-white/5 text-3xl text-indigo-200">♫</div>}
      <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-bold sm:text-base">{current?.title||"ยังไม่มีเพลงที่กำลังเล่น"}</p><p className="mt-1 truncate text-xs text-slate-400">{current?.channel||"เลือกเพลงเพื่อเริ่มเล่นบนสถานี"}</p></div>
     </div>
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3"><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${playback.status==="ใช้งานอยู่"?"bg-emerald-400/15 text-emerald-300":playback.status==="หยุดเพลง"?"bg-amber-400/15 text-amber-300":"bg-slate-400/15 text-slate-300"}`}>{playback.status}</span><span className="font-mono text-xs tabular-nums text-slate-300">{String(Math.floor(playback.currentTime/60)).padStart(2,"0")}:{String(Math.floor(playback.currentTime%60)).padStart(2,"0")} / {String(Math.floor(playback.duration/60)).padStart(2,"0")}:{String(Math.floor(playback.duration%60)).padStart(2,"0")}</span></div>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3"><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${!heartbeatOnline?"bg-rose-400/15 text-rose-300":stationStatus==="ใช้งานอยู่"?"bg-emerald-400/15 text-emerald-300":stationStatus==="หยุดเพลง"?"bg-amber-400/15 text-amber-300":"bg-sky-400/15 text-sky-300"}`}>{stationStatus}</span><span className="font-mono text-xs tabular-nums text-slate-300">{String(Math.floor(playback.currentTime/60)).padStart(2,"0")}:{String(Math.floor(playback.currentTime%60)).padStart(2,"0")} / {String(Math.floor(playback.duration/60)).padStart(2,"0")}:{String(Math.floor(playback.duration%60)).padStart(2,"0")}</span></div>
     <p className="mt-2 text-[11px] text-slate-400">{message}</p>
    </section>
    <section className="mb-5 rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
