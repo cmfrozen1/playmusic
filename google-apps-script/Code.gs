@@ -219,6 +219,24 @@ function doPost(e) {
         return json_({ok:true,favorites:favorites});
       } finally { lock.releaseLock(); }
     }
+    if (body.action === "claimLeader") {
+      auth_(body.key);
+      const stationId=String(body.stationId||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,80);
+      if(!stationId) throw new Error("ไม่พบรหัสเครื่อง");
+      const lock=LockService.getScriptLock(); lock.waitLock(10000);
+      try {
+        const root=readState_(), separate=root.mode==="separate";
+        const target=separate ? ((root.stations||{})[stationId]||emptyStationState_()) : root;
+        const now=Date.now(), owner=String(target.leaderId||""), at=Number(target.leaderAt)||0;
+        const isLeader=!owner||owner===stationId||(now-at)>15000;
+        if(isLeader){
+          target.leaderId=stationId; target.leaderAt=now;
+          if(separate){root.stations=root.stations||{};root.stations[stationId]=target;writeState_(root);}
+          else{root.leaderId=stationId;root.leaderAt=now;writeState_(root);}
+        }
+        return json_({ok:true,isLeader:isLeader&&String(target.leaderId||"")===stationId,leaderId:target.leaderId||"",leaderAt:target.leaderAt||0});
+      } finally { lock.releaseLock(); }
+    }
     if (body.action === "modeUpdate") {
       auth_(body.key);
       const mode = body.mode === "separate" ? "separate" : "sync";
@@ -248,6 +266,7 @@ function doPost(e) {
           currentTime:typeof incoming.currentTime === "number" ? Math.max(0,incoming.currentTime) : (Number(old.currentTime)||0),
           duration:typeof incoming.duration === "number" ? Math.max(0,incoming.duration) : (Number(old.duration)||0),
           heartbeatAt:typeof incoming.heartbeatAt === "number" ? incoming.heartbeatAt : (Number(old.heartbeatAt)||0),
+          leaderId:old.leaderId||"", leaderAt:Number(old.leaderAt)||0,
           updatedAt:Date.now()
         };
         if (separate) {
