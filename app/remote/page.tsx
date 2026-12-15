@@ -8,6 +8,8 @@ export default function Remote(){
  const [current,setCurrent]=useState<Song|null>(null);
  const [query,setQuery]=useState("");
  const [results,setResults]=useState<Song[]>([]);
+ const [favorites,setFavorites]=useState<Song[]>([]);
+ const [favoritesBusy,setFavoritesBusy]=useState(false);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("กำลังเชื่อมต่อสถานี...");
  const [lastSync,setLastSync]=useState("");
@@ -24,6 +26,8 @@ export default function Remote(){
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
+ const loadFavorites=useCallback(async(k:string)=>{const r=await fetch("/api/remote?action=favorites&key="+encodeURIComponent(k),{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok||!Array.isArray(d.favorites))throw new Error(d.error||"โหลดเพลงโปรดไม่สำเร็จ");setFavorites(d.favorites);},[]);
+ async function toggleFavorite(song:Song){if(!key||favoritesBusy)return;const exists=favorites.some(x=>x.id===song.id);const next=exists?favorites.filter(x=>x.id!==song.id):[song,...favorites];setFavorites(next);setFavoritesBusy(true);try{const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"favoritesUpdate",key,favorites:next})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"บันทึกเพลงโปรดไม่สำเร็จ");setFavorites(d.favorites||next);setMessage(exists?"นำเพลงออกจากรายการโปรดแล้ว · ซิงก์ทุกเครื่อง":"เพิ่มเพลงโปรดแล้ว · ซิงก์ทุกเครื่อง");}catch(e){setFavorites(favorites);setMessage(e instanceof Error?e.message:"บันทึกเพลงโปรดไม่สำเร็จ");}finally{setFavoritesBusy(false);}}
  useEffect(()=>{
   let alive=true;
   let timer:number|undefined;
@@ -40,15 +44,16 @@ export default function Remote(){
     if(!alive)return;
     setKey(k);
     await load(k);
+    await loadFavorites(k);
     if(!alive)return;
-    timer=window.setInterval(()=>load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่...")),2500);
+    timer=window.setInterval(()=>{load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่..."));loadFavorites(k).catch(()=>{});},5000);
    }catch(e){
     if(alive)setMessage(e instanceof Error?e.message:"เชื่อมต่อสถานีไม่สำเร็จ");
    }
   };
   void connect();
   return()=>{alive=false;if(timer)clearInterval(timer);};
- },[load]);
+ },[load,loadFavorites]);
  async function save(nextCurrent:Song|null,nextQueue:Song[],successMessage="ส่งคำสั่งไปยังสถานีหลักแล้ว",announcement?:string,nextVolume=volume,nextMuted=muted){
   if(!key||savingRef.current)return;
   savingRef.current=true;setBusy(true);setMessage("กำลังส่งข้อมูลไปยังสถานีหลัก...");
@@ -132,9 +137,10 @@ export default function Remote(){
     {results.length>0&&<div className="mt-4 space-y-2">{results.map(song=><article key={song.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/20 p-2.5">
      <img src={song.thumbnail} alt="" className="h-12 w-[76px] rounded-lg object-cover"/>
      <button type="button" disabled={busy} onClick={()=>add(song)} aria-label={"เพิ่มเพลง "+song.title+" เข้าคิว"} className="min-w-0 flex-1 rounded-lg py-1 text-left transition hover:bg-indigo-500/10 disabled:cursor-wait disabled:opacity-40"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p><p className="mt-1 text-[9px] font-semibold text-indigo-300">แตะชื่อเพลงเพื่อเพิ่มเข้าคิว</p></button>
-     <div className="flex shrink-0 flex-col gap-1.5"><button disabled={busy} onClick={()=>add(song)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold hover:bg-white/10 disabled:opacity-40">＋ คิว</button><button disabled={busy} onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-2.5 py-1.5 text-[10px] font-bold hover:bg-indigo-400 disabled:opacity-40">▶ เล่นเลย</button></div>
+     <div className="flex shrink-0 flex-col gap-1.5"><button disabled={busy||favoritesBusy} onClick={()=>void toggleFavorite(song)} className={"rounded-lg border px-2.5 py-1.5 text-[10px] font-bold disabled:opacity-40 "+(favorites.some(x=>x.id===song.id)?"border-amber-300/30 bg-amber-400/10 text-amber-200":"border-white/10 hover:bg-white/10")}>{favorites.some(x=>x.id===song.id)?"★ โปรด":"☆ โปรด"}</button><button disabled={busy} onClick={()=>add(song)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold hover:bg-white/10 disabled:opacity-40">＋ คิว</button><button disabled={busy} onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-2.5 py-1.5 text-[10px] font-bold hover:bg-indigo-400 disabled:opacity-40">▶ เล่นเลย</button></div>
     </article>)}</div>}
    </section>
+   <section className="mb-5 rounded-3xl border border-amber-300/20 bg-gradient-to-br from-amber-400/10 to-orange-400/5 p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold text-amber-200">★ เพลงโปรดของฉัน</h2><p className="mt-1 text-[11px] text-slate-400">รายการเดียวกับหน้าสถานีหลัก · ซิงก์ทุกเครื่อง</p></div><span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-[10px] font-bold text-amber-200">{favorites.length} เพลง</span></div>{favorites.length?<div className="space-y-2">{favorites.map(song=><article key={song.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/20 p-2.5"><img src={song.thumbnail} alt="" className="h-12 w-[76px] rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-semibold">{song.title}</p><p className="mt-1 truncate text-[10px] text-slate-500">{song.channel}</p></div><div className="flex shrink-0 flex-col gap-1"><button disabled={busy} onClick={()=>play(song)} className="rounded-lg bg-indigo-500 px-3 py-1.5 text-[10px] font-bold">▶ เล่น</button><button disabled={favoritesBusy} onClick={()=>void toggleFavorite(song)} className="rounded-lg border border-rose-300/20 px-3 py-1.5 text-[10px] text-rose-200 disabled:opacity-40">ลบออก</button></div></article>)}</div>:<div className="rounded-2xl border border-dashed border-white/10 py-6 text-center text-xs text-slate-500">ยังไม่มีเพลงโปรด · ค้นหาเพลงแล้วกด ☆ โปรด เพื่อเพิ่ม</div>}</section>
    <section className="mb-5 rounded-3xl border border-indigo-300/20 bg-gradient-to-r from-indigo-500/15 to-fuchsia-500/10 p-4 sm:p-5">
     <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="font-bold">🔊 ควบคุมระดับเสียง</h2><p className="mt-1 text-[11px] text-slate-400">ปรับเสียงเครื่องเล่นเพลงบนสถานีหลัก</p></div><div className="flex items-center gap-2"><span className="rounded-xl border border-indigo-300/20 bg-black/20 px-3 py-2 text-lg font-black tabular-nums text-indigo-100">{muted?"ปิดเสียง":volume+"%"}</span><button type="button" disabled={busy} onClick={toggleMute} className={"rounded-xl border px-3 py-2 text-xs font-bold "+(muted?"border-amber-300/30 bg-amber-400/15 text-amber-200":"border-white/10 bg-black/20 text-slate-200")} aria-label={muted?"เปิดเสียง":"ปิดเสียงชั่วคราว"}>{muted?"🔈 เปิดเสียง":"🔇 ปิดเสียง"}</button></div></div>
     <div className="flex items-center gap-3"><button type="button" disabled={busy||volume<=0} onClick={()=>changeVolume(-10)} className="grid h-12 w-14 place-items-center rounded-xl border border-white/10 bg-black/20 text-2xl font-bold hover:bg-white/10 disabled:opacity-30" aria-label="ลดเสียง">−</button><input type="range" min="0" max="100" step="1" value={volume} disabled={busy} onPointerDown={()=>{adjustingVolumeRef.current=true;}} onPointerUp={e=>changeVolumeTo(Number(e.currentTarget.value))} onPointerCancel={e=>changeVolumeTo(Number(e.currentTarget.value))} onBlur={e=>{if(adjustingVolumeRef.current)changeVolumeTo(Number(e.currentTarget.value));}} onKeyDown={()=>{adjustingVolumeRef.current=true;}} onKeyUp={e=>changeVolumeTo(Number(e.currentTarget.value))} onChange={e=>{adjustingVolumeRef.current=true;setVolume(Number(e.target.value));}} aria-label="เลื่อนเพื่อปรับระดับเสียง" style={{touchAction:"pan-y"}} className="h-3 min-w-0 flex-1 cursor-pointer accent-indigo-400 disabled:opacity-40"/><button type="button" disabled={busy||volume>=100} onClick={()=>changeVolume(10)} className="grid h-12 w-14 place-items-center rounded-xl bg-indigo-500 text-2xl font-bold hover:bg-indigo-400 disabled:opacity-30" aria-label="เพิ่มเสียง">＋</button></div>
