@@ -176,7 +176,7 @@ function doGet(e) {
     if (p.action === "bootstrap") return json_({ok:true,remoteKey:remoteKey_(),state:readState_()});
     if (p.action === "state") {
       auth_(p.key);
-      return json_({ok:true,state:readState_()});
+      return json_({ok:true,state:readStationState_(p.stationId)});
     }
     if (p.action === "favorites") {
       auth_(p.key);
@@ -219,31 +219,46 @@ function doPost(e) {
         return json_({ok:true,favorites:favorites});
       } finally { lock.releaseLock(); }
     }
+    if (body.action === "modeUpdate") {
+      auth_(body.key);
+      const mode = body.mode === "separate" ? "separate" : "sync";
+      const lock=LockService.getScriptLock(); lock.waitLock(15000);
+      try {
+        const root=readState_(); root.mode=mode; root.updatedAt=Date.now(); writeState_(root);
+        return json_({ok:true,mode:mode});
+      } finally { lock.releaseLock(); }
+    }
     if (body.action === "remoteUpdate") {
       auth_(body.key);
       const lock=LockService.getScriptLock();
       lock.waitLock(15000);
       try {
-        const old=readState_();
+        const root=readState_();
+        const stationId=String(body.stationId||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,80);
+        const separate=root.mode==="separate" && stationId;
+        const old=separate ? ((root.stations||{})[stationId] || emptyStationState_()) : root;
         const incoming = body.state || {};
         const next={
           current:incoming.current !== undefined ? incoming.current : old.current,
           queue:Array.isArray(incoming.queue) ? incoming.queue : old.queue,
-          volume:typeof incoming.volume === "number"
-            ? Math.max(0, Math.min(100, Math.round(incoming.volume)))
-            : (typeof old.volume === "number" ? old.volume : 70),
-          muted:typeof incoming.muted === "boolean"
-            ? incoming.muted : Boolean(old.muted),
-          announcement:incoming.announcement !== undefined
-            ? incoming.announcement : (old.announcement || null),
+          volume:typeof incoming.volume === "number" ? Math.max(0, Math.min(100, Math.round(incoming.volume))) : (typeof old.volume === "number" ? old.volume : 70),
+          muted:typeof incoming.muted === "boolean" ? incoming.muted : Boolean(old.muted),
+          announcement:incoming.announcement !== undefined ? incoming.announcement : (old.announcement || null),
           playbackStatus:incoming.playbackStatus !== undefined ? String(incoming.playbackStatus) : (old.playbackStatus || "ไม่ได้ใช้งาน"),
           currentTime:typeof incoming.currentTime === "number" ? Math.max(0,incoming.currentTime) : (Number(old.currentTime)||0),
           duration:typeof incoming.duration === "number" ? Math.max(0,incoming.duration) : (Number(old.duration)||0),
           heartbeatAt:typeof incoming.heartbeatAt === "number" ? incoming.heartbeatAt : (Number(old.heartbeatAt)||0),
           updatedAt:Date.now()
         };
-        writeState_(next);
-        syncDatabaseTables_(next, "remote_update");
+        if (separate) {
+          root.stations=root.stations||{}; root.stations[stationId]=next; root.updatedAt=Date.now(); writeState_(root);
+        } else {
+          root.current=next.current; root.queue=next.queue; root.volume=next.volume; root.muted=next.muted;
+          root.announcement=next.announcement; root.playbackStatus=next.playbackStatus;
+          root.currentTime=next.currentTime; root.duration=next.duration; root.heartbeatAt=next.heartbeatAt;
+          root.updatedAt=next.updatedAt; writeState_(root); syncDatabaseTables_(root, "remote_update");
+        }
+        next.mode=root.mode||"sync"; next.stationId=stationId;
         return json_({ok:true,state:next});
       } finally { lock.releaseLock(); }
     }
@@ -285,6 +300,15 @@ function readFavorites_() {
     }
   }
   return [];
+}
+
+function emptyStationState_(){return {current:null,queue:[],volume:70,muted:false,announcement:null,playbackStatus:"ไม่ได้ใช้งาน",currentTime:0,duration:0,heartbeatAt:0,updatedAt:0};}
+function readStationState_(stationId){
+  const root=readState_();
+  const id=String(stationId||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,80);
+  if(root.mode!=="separate"||!id) return Object.assign({},root,{mode:root.mode||"sync",stationId:id});
+  const station=(root.stations||{})[id]||emptyStationState_();
+  return Object.assign({},station,{mode:"separate",stationId:id});
 }
 
 function remoteKey_(){
