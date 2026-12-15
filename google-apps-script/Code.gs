@@ -178,6 +178,10 @@ function doGet(e) {
       auth_(p.key);
       return json_({ok:true,state:readState_()});
     }
+    if (p.action === "favorites") {
+      auth_(p.key);
+      return json_({ok:true,favorites:readFavorites_()});
+    }
     const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID), files = folder.getFiles(), items = [];
     while (files.hasNext()) {
       const f=files.next();
@@ -196,6 +200,24 @@ function doPost(e) {
     if (body.action === "remoteState") {
       auth_(body.key);
       return json_({ok:true,state:readState_()});
+    }
+    if (body.action === "favoritesUpdate") {
+      auth_(body.key);
+      const lock=LockService.getScriptLock();
+      lock.waitLock(15000);
+      try {
+        const favorites=Array.isArray(body.favorites) ? body.favorites.filter(function(song){return song&&song.id;}).slice(0,500) : [];
+        const id=PropertiesService.getScriptProperties().getProperty(DB_PROP);
+        const ss=SpreadsheetApp.openById(id);
+        const sh=ss.getSheetByName("Settings");
+        if(!sh) throw new Error("ไม่พบตาราง Settings");
+        const values=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,3).getValues():[];
+        let rowIndex=-1;
+        for(let i=0;i<values.length;i++){if(String(values[i][0])==="sharedFavorites"){rowIndex=i+2;break;}}
+        const row=["sharedFavorites",JSON.stringify(favorites),new Date()];
+        if(rowIndex>0) sh.getRange(rowIndex,1,1,3).setValues([row]); else sh.appendRow(row);
+        return json_({ok:true,favorites:favorites});
+      } finally { lock.releaseLock(); }
     }
     if (body.action === "remoteUpdate") {
       auth_(body.key);
@@ -241,6 +263,24 @@ function doPost(e) {
     try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(err){warning=String(err.message||err);}
     return json_({ok:true,id:file.getId(),name:file.getName(),url:"https://lh5.googleusercontent.com/d/"+file.getId(),warning});
   } catch(err) { return json_({ok:false,error:String(err.message||err)}); }
+}
+
+
+/** Shared favorites are stored in Settings so every station/browser sees the same list. */
+function readFavorites_() {
+  const id=PropertiesService.getScriptProperties().getProperty(DB_PROP);
+  if(!id) throw new Error("ยังไม่ได้สร้างฐานข้อมูล");
+  const ss=SpreadsheetApp.openById(id);
+  const sh=ss.getSheetByName("Settings");
+  if(!sh||sh.getLastRow()<2) return [];
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,2).getValues();
+  for(let i=0;i<rows.length;i++){
+    if(String(rows[i][0])==="sharedFavorites"){
+      try { const value=JSON.parse(rows[i][1]||"[]"); return Array.isArray(value)?value:[]; }
+      catch(err) { return []; }
+    }
+  }
+  return [];
 }
 
 function remoteKey_(){
