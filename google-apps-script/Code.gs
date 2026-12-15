@@ -236,6 +236,10 @@ function doPost(e) {
             ? incoming.muted : Boolean(old.muted),
           announcement:incoming.announcement !== undefined
             ? incoming.announcement : (old.announcement || null),
+          playbackStatus:incoming.playbackStatus !== undefined ? String(incoming.playbackStatus) : (old.playbackStatus || "ไม่ได้ใช้งาน"),
+          currentTime:typeof incoming.currentTime === "number" ? Math.max(0,incoming.currentTime) : (Number(old.currentTime)||0),
+          duration:typeof incoming.duration === "number" ? Math.max(0,incoming.duration) : (Number(old.duration)||0),
+          heartbeatAt:typeof incoming.heartbeatAt === "number" ? incoming.heartbeatAt : (Number(old.heartbeatAt)||0),
           updatedAt:Date.now()
         };
         writeState_(next);
@@ -317,6 +321,10 @@ function readState_(){
     volume:typeof state.volume === "number" ? Math.max(0, Math.min(100, state.volume)) : 70,
     muted:typeof state.muted === "boolean" ? state.muted : false,
     announcement:state.announcement || null,
+    playbackStatus:state.playbackStatus || "ไม่ได้ใช้งาน",
+    currentTime:Number(state.currentTime)||0,
+    duration:Number(state.duration)||0,
+    heartbeatAt:Number(state.heartbeatAt)||0,
     updatedAt:state.updatedAt || 0
   });
 }
