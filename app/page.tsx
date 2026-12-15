@@ -108,7 +108,7 @@ export default function Home(){
    void (async()=>{
     try{
      // Always read the authoritative queue from the remote database before advancing.
-     const stateResponse=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey),{cache:"no-store"});
+     const stateResponse=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey)+"&stationId="+encodeURIComponent(stationId),{cache:"no-store"});
      const stateResult=await stateResponse.json();
      if(!stateResponse.ok||!stateResult.ok||!stateResult.state)throw new Error(stateResult.error||"อ่านคิวเพลงจากรีโมตไม่สำเร็จ");
      if(!alive)return;
