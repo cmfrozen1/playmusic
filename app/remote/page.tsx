@@ -15,6 +15,7 @@ export default function Remote(){
  const [lastSync,setLastSync]=useState("");
  const [volume,setVolume]=useState(70);
  const [muted,setMuted]=useState(false);
+ const [playback,setPlayback]=useState({status:"ไม่ได้ใช้งาน",currentTime:0,duration:0,heartbeatAt:0});
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
  const load=useCallback(async(k:string)=>{
@@ -22,7 +23,7 @@ export default function Remote(){
   const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
-  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
+  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setPlayback({status:d.state.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(d.state.currentTime)||0,duration:Number(d.state.duration)||0,heartbeatAt:Number(d.state.heartbeatAt)||0});if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
@@ -126,7 +127,8 @@ export default function Remote(){
      {current?.thumbnail?<img src={current.thumbnail} alt="" className="h-16 w-24 rounded-xl object-cover shadow-lg"/>:<div className="grid h-16 w-24 place-items-center rounded-xl bg-white/5 text-3xl text-indigo-200">♫</div>}
      <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-bold sm:text-base">{current?.title||"ยังไม่มีเพลงที่กำลังเล่น"}</p><p className="mt-1 truncate text-xs text-slate-400">{current?.channel||"เลือกเพลงเพื่อเริ่มเล่นบนสถานี"}</p></div>
     </div>
-    <p className="mt-4 border-t border-white/10 pt-3 text-[11px] text-slate-400">{message}</p>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3"><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${playback.status==="ใช้งานอยู่"?"bg-emerald-400/15 text-emerald-300":playback.status==="หยุดเพลง"?"bg-amber-400/15 text-amber-300":"bg-slate-400/15 text-slate-300"}`}>{playback.status}</span><span className="font-mono text-xs tabular-nums text-slate-300">{String(Math.floor(playback.currentTime/60)).padStart(2,"0")}:{String(Math.floor(playback.currentTime%60)).padStart(2,"0")} / {String(Math.floor(playback.duration/60)).padStart(2,"0")}:{String(Math.floor(playback.duration%60)).padStart(2,"0")}</span></div>
+    <p className="mt-2 text-[11px] text-slate-400">{message}</p>
    </section>
    <section className="mb-5 rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
     <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">ค้นหาเพลง</h2><p className="mt-1 text-[11px] text-slate-500">ค้นหาจาก YouTube แล้วส่งไปยังเครื่องหลัก</p></div><span className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-[10px] font-bold text-red-300">▶ YOUTUBE</span></div>
