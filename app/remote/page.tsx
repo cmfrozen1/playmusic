@@ -4,6 +4,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 type Song={id:string;title:string;channel:string;thumbnail:string};
 export default function Remote(){
  const [key,setKey]=useState("");
+ const [stationId,setStationId]=useState("");
+ const [playMode,setPlayMode]=useState<"sync"|"separate">("sync");
  const [queue,setQueue]=useState<Song[]>([]);
  const [current,setCurrent]=useState<Song|null>(null);
  const [query,setQuery]=useState("");
@@ -22,12 +24,12 @@ export default function Remote(){
  const stationStatus=!heartbeatOnline?"ออฟไลน์":playback.status==="ใช้งานอยู่"?"ใช้งานอยู่":playback.status==="หยุดเพลง"?"หยุดเพลง":playback.status==="ปิดเพลง"?"ปิดเพลง":"ออนไลน์ · พร้อมใช้งาน";
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
- const load=useCallback(async(k:string)=>{
+ const load=useCallback(async(k:string,sid:string)=>{
   if(savingRef.current)return;
-  const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k),{cache:"no-store"});
+  const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k)+"&stationId="+encodeURIComponent(sid),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
-  setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setPlayback({status:d.state.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(d.state.currentTime)||0,duration:Number(d.state.duration)||0,heartbeatAt:Number(d.state.heartbeatAt)||0});if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
+  setPlayMode(d.state.mode==="separate"?"separate":"sync");setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setPlayback({status:d.state.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(d.state.currentTime)||0,duration:Number(d.state.duration)||0,heartbeatAt:Number(d.state.heartbeatAt)||0});if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
@@ -38,7 +40,7 @@ export default function Remote(){
   let timer:number|undefined;
   const connect=async()=>{
    try{
-    let k=new URLSearchParams(location.search).get("key")||"";
+    let params=new URLSearchParams(location.search);let k=params.get("key")||"";let sid=params.get("stationId")||"";
     if(!k){
      setMessage("กำลังขอรหัสเชื่อมต่อจากสถานีหลัก...");
      const bootstrap=await fetch("/api/remote?action=bootstrap",{cache:"no-store"});
@@ -47,11 +49,12 @@ export default function Remote(){
      k=data.remoteKey;
     }
     if(!alive)return;
-    setKey(k);
-    await load(k);
+    if(!sid){sid="unpaired-"+Math.random().toString(36).slice(2);}
+    setStationId(sid);setKey(k);
+    await load(k,sid);
     await loadFavorites(k);
     if(!alive)return;
-    timer=window.setInterval(()=>{load(k).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่..."));loadFavorites(k).catch(()=>{});},5000);
+    timer=window.setInterval(()=>{load(k,sid).catch(()=>setMessage("กำลังพยายามเชื่อมต่อใหม่..."));loadFavorites(k).catch(()=>{});},5000);
    }catch(e){
     if(alive)setMessage(e instanceof Error?e.message:"เชื่อมต่อสถานีไม่สำเร็จ");
    }
@@ -63,7 +66,7 @@ export default function Remote(){
   if(!key||savingRef.current)return;
   savingRef.current=true;setBusy(true);setMessage("กำลังส่งข้อมูลไปยังสถานีหลัก...");
   try{
-   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume,muted:nextMuted,...(announcement?{announcement:{id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text:announcement}}:{})}})});
+   const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key,stationId,state:{current:nextCurrent,queue:nextQueue,volume:nextVolume,muted:nextMuted,...(announcement?{announcement:{id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),text:announcement}}:{})}})});
    const d=await r.json().catch(()=>({ok:false,error:"เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON"}));
    if(!r.ok||!d.ok)throw new Error(d.error||"ส่งคำสั่งไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล");
    let confirmed=d.state;
@@ -122,11 +125,11 @@ export default function Remote(){
   <div className="pointer-events-none fixed inset-0 overflow-hidden"><div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/20 blur-[120px]"/><div className="absolute right-0 top-1/3 h-96 w-96 rounded-full bg-fuchsia-600/10 blur-[120px]"/></div>
   <div className="relative mx-auto max-w-2xl px-4 py-6 sm:px-7 sm:py-9">
    <header className="mb-6 flex items-center justify-between gap-3">
-    <div><p className="text-[10px] font-bold tracking-[.28em] text-indigo-300">PLAYMUSIC STATION</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">รีโมตควบคุมเพลง</h1><p className="mt-1 text-xs text-slate-500">ควบคุมสถานีหลักผ่านมือถือแบบเรียลไทม์</p></div>
+    <div><p className="text-[10px] font-bold tracking-[.28em] text-indigo-300">PLAYMUSIC STATION</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">รีโมตควบคุมเพลง</h1><p className="mt-1 text-xs text-slate-500">{playMode==="separate"?"ควบคุมเครื่องที่แสดง QR นี้โดยเฉพาะ":"ควบคุมทุกเครื่องที่อยู่ในโหมดเล่นพร้อมกัน"}</p></div>
     <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-right"><div className="flex items-center gap-2 text-xs font-bold text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> LIVE</div><p className="mt-1 text-[9px] text-slate-400">{lastSync||"รอซิงก์ข้อมูล"}</p></div>
    </header>
    <section className="mb-5 overflow-hidden rounded-3xl border border-indigo-300/20 bg-gradient-to-br from-indigo-500/15 to-fuchsia-500/5 p-4 shadow-xl shadow-black/20 sm:p-5">
-    <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold tracking-wider text-indigo-200">NOW PLAYING · สถานีหลัก</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-slate-300">{queue.length} เพลงในคิว</span></div>
+    <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold tracking-wider text-indigo-200">{playMode==="separate"?"NOW PLAYING · เครื่องนี้":"NOW PLAYING · สถานีร่วม"}</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-slate-300">{queue.length} เพลงในคิว</span></div>
     <div className="flex items-center gap-3">
      {current?.thumbnail?<img src={current.thumbnail} alt="" className="h-16 w-24 rounded-xl object-cover shadow-lg"/>:<div className="grid h-16 w-24 place-items-center rounded-xl bg-white/5 text-3xl text-indigo-200">♫</div>}
      <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-bold sm:text-base">{current?.title||"ยังไม่มีเพลงที่กำลังเล่น"}</p><p className="mt-1 truncate text-xs text-slate-400">{current?.channel||"เลือกเพลงเพื่อเริ่มเล่นบนสถานี"}</p></div>
