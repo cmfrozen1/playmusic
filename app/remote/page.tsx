@@ -24,12 +24,14 @@ export default function Remote(){
  const stationStatus=!heartbeatOnline?"ออฟไลน์":playback.status==="ใช้งานอยู่"?"ใช้งานอยู่":playback.status==="หยุดเพลง"?"หยุดเพลง":playback.status==="ปิดเพลง"?"ปิดเพลง":"ออนไลน์ · พร้อมใช้งาน";
  const savingRef=useRef(false);
  const adjustingVolumeRef=useRef(false);
+ const volumeRevisionRef=useRef(0);
  const load=useCallback(async(k:string,sid:string)=>{
   if(savingRef.current)return;
+  const volumeRevisionAtRequest=volumeRevisionRef.current;
   const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(k)+"&stationId="+encodeURIComponent(sid),{cache:"no-store"});
   const d=await r.json();
   if(!r.ok||!d.ok)throw new Error(d.error||"เชื่อมต่อไม่สำเร็จ");
-  setPlayMode(d.state.mode==="separate"?"separate":"sync");setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setPlayback({status:d.state.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(d.state.currentTime)||0,duration:Number(d.state.duration)||0,heartbeatAt:Number(d.state.heartbeatAt)||0});if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
+  setPlayMode(d.state.mode==="separate"?"separate":"sync");setCurrent(d.state.current||null);setQueue(d.state.queue||[]);setPlayback({status:d.state.playbackStatus||"ไม่ได้ใช้งาน",currentTime:Number(d.state.currentTime)||0,duration:Number(d.state.duration)||0,heartbeatAt:Number(d.state.heartbeatAt)||0});if(typeof d.state.volume==="number"&&!adjustingVolumeRef.current&&volumeRevisionAtRequest===volumeRevisionRef.current&&!savingRef.current)setVolume(Math.max(0,Math.min(100,Math.round(d.state.volume))));setMuted(Boolean(d.state.muted));
   setLastSync(new Date().toLocaleTimeString("th-TH"));
   setMessage("เชื่อมต่อสถานีแล้ว · ซิงก์อัตโนมัติ");
  },[]);
@@ -78,11 +80,11 @@ export default function Remote(){
    }
    setCurrent(confirmed.current||null);setQueue(confirmed.queue||[]);
    const confirmedVolume=typeof confirmed.volume==="number"?Math.max(0,Math.min(100,Math.round(confirmed.volume))):nextVolume;
-   setVolume(confirmedVolume);
+   if(!adjustingVolumeRef.current)setVolume(confirmedVolume);
    setLastSync(new Date().toLocaleTimeString("th-TH"));setMessage(successMessage);
    
   }catch(e){setMessage(e instanceof Error?e.message:"เกิดข้อผิดพลาดในการส่งคำสั่ง");}
-  finally{savingRef.current=false;setBusy(false);}
+  finally{savingRef.current=false;adjustingVolumeRef.current=false;setBusy(false);}
  }
  function add(song:Song){
   if(queue.some(x=>x.id===song.id)){void save(current,queue,"เพลงนี้อยู่ในคิวแล้ว","เพลงนี้อยู่ในคิวแล้วค่ะ");return;}
@@ -98,7 +100,9 @@ export default function Remote(){
  function changeVolumeTo(nextValue:number){
   const next=Math.max(0,Math.min(100,Math.round(nextValue)));if(next===volume){adjustingVolumeRef.current=false;return;}
   const direction=next>volume?"เพิ่มเสียงแล้ว":"ลดเสียงแล้ว";
-  adjustingVolumeRef.current=false;
+  volumeRevisionRef.current+=1;
+  adjustingVolumeRef.current=true;
+  setVolume(next);
   void save(current,queue,"ปรับระดับเสียงแล้ว",`${direction}ค่ะ ระดับเสียง ${next} เปอร์เซ็นต์`,next);
  }
  function changeVolume(delta:number){changeVolumeTo(volume+delta);}
