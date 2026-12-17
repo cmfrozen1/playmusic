@@ -30,7 +30,6 @@ export default function Home(){
   }
   try{
    window.speechSynthesis.cancel();
-   // Chrome may load its available voices asynchronously after the page opens.
    let voices=window.speechSynthesis.getVoices();
    if(!voices.length){
     await new Promise<void>(resolve=>{
@@ -38,25 +37,38 @@ export default function Home(){
      const finish=()=>{if(done)return;done=true;window.speechSynthesis.removeEventListener("voiceschanged",finish);resolve();};
      window.speechSynthesis.addEventListener("voiceschanged",finish);
      window.setTimeout(finish,1200);
-   });
+    });
     voices=window.speechSynthesis.getVoices();
    }
    const utterance=new SpeechSynthesisUtterance(message);
    utterance.lang="th-TH";utterance.rate=0.9;utterance.pitch=1;utterance.volume=1;
    const thaiVoice=voices.find(voice=>voice.lang.toLowerCase()==="th-th")||voices.find(voice=>voice.lang.toLowerCase().startsWith("th"));
    if(thaiVoice)utterance.voice=thaiVoice;
-   let finished=false;
-   const finish=()=>{if(finished)return;finished=true;resumeMusic();};
-   utterance.onstart=()=>notify(thaiVoice?"กำลังตอบกลับด้วยเสียงภาษาไทย":"กำลังลองใช้เสียงภาษาไทยจากเบราว์เซอร์");
-   utterance.onend=finish;
-   utterance.onerror=(event:any)=>{finish();notify("เบราว์เซอร์ไม่สามารถสร้างเสียงตอบกลับได้ ("+(event.error||"speech error")+") กรุณาตรวจสอบเสียงพูดใน Chrome");};
-   window.speechSynthesis.speak(utterance);
-   // Recover if the browser never fires onend/onerror.
-   window.setTimeout(finish,20000);
+   notify(thaiVoice?"เตรียมตอบกลับด้วยเสียงภาษาไทย":"กำลังใช้เสียงพูดที่เบราว์เซอร์มีให้");
+   await new Promise<void>(resolve=>{
+    let finished=false;
+    let timeout:number;
+    const finish=()=>{if(finished)return;finished=true;window.clearTimeout(timeout);resumeMusic();resolve();};
+    utterance.onend=finish;
+    utterance.onerror=(event:any)=>{notify("เสียงตอบกลับขัดข้อง ("+(event.error||"speech error")+") กรุณาตรวจสอบเสียงของเครื่องหลัก");finish();};
+    timeout=window.setTimeout(finish,20000);
+    window.speechSynthesis.speak(utterance);
+   });
   }catch(error){
    resumeMusic();
    notify(error instanceof Error?error.message:"ไม่สามารถเล่นเสียงตอบกลับได้");
   }
+ };
+ const speakRemoteAnnouncement=(message:string)=>{
+  if(!isLeader)return;
+  voiceSpeakingRef.current=true;
+  try{recognitionRef.current?.stop();}catch{}
+  void speakAnnouncement(message,true).finally(()=>{
+   if(voiceAutoEnabledRef.current){
+    if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);
+    voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},900);
+   }else voiceSpeakingRef.current=false;
+  });
  };
  useEffect(()=>{
   const updateClock=()=>{const now=new Date();const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(now);const get=(type:string)=>parts.find(p=>p.type===type)?.value||"00";const hour=Number(get("hour")),minute=Number(get("minute")),second=Number(get("second"));const dayKey=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);setClockTime(`${get("hour")}:${get("minute")}:${get("second")}`);setClockDate(new Intl.DateTimeFormat("th-TH",{timeZone:"Asia/Bangkok",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now));if(minute===0&&second<10){const key=`cm-music-announced-${dayKey}-${hour}`;if(localStorage.getItem(key)!=="1"){localStorage.setItem(key,"1");if(hour===12)speakAnnouncement("ขณะนี้เวลาเที่ยงแล้ว กรุณาปิดไฟออฟฟิศด้วยค่ะ");else if(hour===17)speakAnnouncement("ขณะนี้เวลาเลิกงานแล้ว กรุณาปิดคอมพิวเตอร์ก่อนกลับบ้าน");else speakAnnouncement(`ขณะนี้เวลา ${hour} นาฬิกา`);}}};
@@ -128,7 +140,7 @@ export default function Home(){
  async function loadAds(){try{const r=await fetch("/api/ads",{cache:"no-store"});const d=await r.json();const items=(d.items||[]) as Ad[];setAds(items);setAdOrder(shuffleIds(items.map(ad=>ad.id)));setAdIndex(0);if(d.error)notify(d.error);}catch{notify("โหลดรายการโฆษณาไม่สำเร็จ")}}
  useEffect(()=>{try{let id=localStorage.getItem("cm-music-station-id");if(!id){id=typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));localStorage.setItem("cm-music-station-id",id);}setStationId(id);}catch{setStationId("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));}},[]);
  useEffect(()=>{if(!stationId)return;let alive=true;let timer:number|undefined;const loadRemote=async()=>{try{const r=await fetch("/api/remote?action=bootstrap",{cache:"no-store"});const d=await r.json();if(!alive)return;if(!r.ok||!d.ok||!d.remoteKey){setRemoteStatus(d.error||"ยังไม่ได้ตั้งค่าฐานข้อมูล กรุณารัน initdatabase()");return;}const url=window.location.origin+"/remote?key="+encodeURIComponent(d.remoteKey)+"&stationId="+encodeURIComponent(stationId);setRemoteKey(d.remoteKey);setRemoteUrl(url);setPlayMode(d.state?.mode==="separate"?"separate":"sync");setRemoteStatus("REMOTE READY");}catch{if(alive)setRemoteStatus("เชื่อมต่อ Google Apps Script ไม่สำเร็จ · กำลังลองใหม่");}};loadRemote();timer=window.setInterval(()=>{if(alive&&!remoteKey)loadRemote();},5000);return()=>{alive=false;if(timer)window.clearInterval(timer);};},[remoteKey,stationId]);
- useEffect(()=>{if(!remoteKey||!stationId)return;let last="";let previousQueue:Song[]=[];let previousCurrentId="";let previousAnnouncementId="";let initialized=false;const sync=async()=>{try{const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey)+"&stationId="+encodeURIComponent(stationId),{cache:"no-store"});const d=await r.json();if(!d.ok||!d.state)return;const state=d.state;if(state.mode)setPlayMode(state.mode==="separate"?"separate":"sync");if(typeof state.playbackStatus==="string")setSharedPlaybackStatus(state.playbackStatus);if(typeof state.heartbeatAt==="number")setSharedHeartbeatAt(state.heartbeatAt);setSharedPlaybackTime({currentTime:Number(state.currentTime)||0,duration:Number(state.duration)||0});const stamp=JSON.stringify(state);if(stamp!==last){last=stamp;setRemoteStateVersion(v=>v+1);const nextCurrent=(state.current||null) as Song|null;const nextQueue=(state.queue||[]) as Song[];if(typeof state.volume==="number"){const syncedVolume=Math.max(0,Math.min(100,Math.round(state.volume)));setVolume(prev=>prev===syncedVolume?prev:syncedVolume);}setRemoteMuted(Boolean(state.muted));setRemoteQueue(nextQueue);if(nextCurrent?.id)setCurrent((prev:Song|null)=>prev?.id===nextCurrent.id?prev:nextCurrent);let remoteAnnouncementHandled=false;if(!initialized){previousAnnouncementId=state.announcement?.id||"";}else if(state.announcement?.id&&state.announcement.id!==previousAnnouncementId){previousAnnouncementId=state.announcement.id;remoteAnnouncementHandled=true;notify(state.announcement.text||"ได้รับคำสั่งจากรีโมตแล้ว");if(state.announcement.text&&isLeader)void speakAnnouncement(state.announcement.text);}if(initialized){const added=nextQueue.filter((song:Song)=>!previousQueue.some(prev=>prev.id===song.id));if(added.length&&!remoteAnnouncementHandled&&isLeader){const newest=added[added.length-1];const queueNumber=nextQueue.findIndex((song:Song)=>song.id===newest.id)+1;const queueLabel=queueNumber>0?`คิวที่ ${queueNumber}`:"เข้าคิวแล้ว";notify(`รับคิวเพลงเรียบร้อยแล้ว · ${queueLabel} : ${newest.title}`);void speakAnnouncement(`รับคิวเพลงเรียบร้อยแล้ว ${queueLabel} เพลง ${newest.title} ค่ะ`);}else if(!remoteAnnouncementHandled&&isLeader&&nextCurrent?.id&&nextCurrent.id!==previousCurrentId){void speakAnnouncement("กำลังจะเล่นเพลง "+nextCurrent.title+" ค่ะ");}}previousQueue=nextQueue;previousCurrentId=nextCurrent?.id||"";initialized=true;}}catch{}};sync();const t=window.setInterval(sync,2000);return()=>window.clearInterval(t);},[remoteKey,stationId,isLeader]);
+ useEffect(()=>{if(!remoteKey||!stationId)return;let last="";let previousQueue:Song[]=[];let previousCurrentId="";let previousAnnouncementId="";let initialized=false;const sync=async()=>{try{const r=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey)+"&stationId="+encodeURIComponent(stationId),{cache:"no-store"});const d=await r.json();if(!d.ok||!d.state)return;const state=d.state;if(state.mode)setPlayMode(state.mode==="separate"?"separate":"sync");if(typeof state.playbackStatus==="string")setSharedPlaybackStatus(state.playbackStatus);if(typeof state.heartbeatAt==="number")setSharedHeartbeatAt(state.heartbeatAt);setSharedPlaybackTime({currentTime:Number(state.currentTime)||0,duration:Number(state.duration)||0});const stamp=JSON.stringify(state);if(stamp!==last){last=stamp;setRemoteStateVersion(v=>v+1);const nextCurrent=(state.current||null) as Song|null;const nextQueue=(state.queue||[]) as Song[];if(typeof state.volume==="number"){const syncedVolume=Math.max(0,Math.min(100,Math.round(state.volume)));setVolume(prev=>prev===syncedVolume?prev:syncedVolume);}setRemoteMuted(Boolean(state.muted));setRemoteQueue(nextQueue);if(nextCurrent?.id)setCurrent((prev:Song|null)=>prev?.id===nextCurrent.id?prev:nextCurrent);let remoteAnnouncementHandled=false;if(!initialized){previousAnnouncementId=state.announcement?.id||"";}else if(state.announcement?.id&&state.announcement.id!==previousAnnouncementId){previousAnnouncementId=state.announcement.id;remoteAnnouncementHandled=true;notify(state.announcement.text||"ได้รับคำสั่งจากรีโมตแล้ว");if(state.announcement.text&&isLeader)speakRemoteAnnouncement(state.announcement.text);}if(initialized){const added=nextQueue.filter((song:Song)=>!previousQueue.some(prev=>prev.id===song.id));if(added.length&&!remoteAnnouncementHandled&&isLeader){const newest=added[added.length-1];const queueNumber=nextQueue.findIndex((song:Song)=>song.id===newest.id)+1;const queueLabel=queueNumber>0?`คิวที่ ${queueNumber}`:"เข้าคิวแล้ว";notify(`รับคิวเพลงเรียบร้อยแล้ว · ${queueLabel} : ${newest.title}`);speakRemoteAnnouncement(`รับคิวเพลงเรียบร้อยแล้ว ${queueLabel} เพลง ${newest.title} ค่ะ`);}else if(!remoteAnnouncementHandled&&isLeader&&nextCurrent?.id&&nextCurrent.id!==previousCurrentId){speakRemoteAnnouncement("กำลังจะเล่นเพลง "+nextCurrent.title+" ค่ะ");}}previousQueue=nextQueue;previousCurrentId=nextCurrent?.id||"";initialized=true;}}catch{}};sync();const t=window.setInterval(sync,2000);return()=>window.clearInterval(t);},[remoteKey,stationId,isLeader]);
  useEffect(()=>{loadAds();},[]);
  useEffect(()=>{try{const saved=localStorage.getItem("cm-music-festival");const allowed=["original","christmas","chinese","valentine","songkran","loykrathong","halloween","newyear","mother","father"];if(saved&&allowed.includes(saved))setFestival(saved);}catch{}finally{setFestivalReady(true)}},[]);
  useEffect(()=>{if(!festivalReady)return;try{localStorage.setItem("cm-music-festival",festival);}catch{}},[festival,festivalReady]);
