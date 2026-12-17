@@ -98,13 +98,12 @@ export default function Home(){
     for(let i=event.resultIndex||0;i<event.results.length;i++){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
-     const compact=heard.replace(/[\\s\\u200b]/g,"");
-     const normalized=compact.replace(/[.,!?。、]/g,"");
+     const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?。、]/g,"");
      const wakeWords=["ขอเพลงด้วยเสียง","ขอเพลงแบบเสียง","ค้นหาเพลงด้วยเสียง"];
      const matchedWake=wakeWords.find(word=>normalized.includes(word));
      if(voiceModeRef.current==="wake"){
       if(matchedWake){
-       const afterWake=compact.slice(compact.indexOf(matchedWake)+matchedWake.length).replace(/^[,，:：ฯ]+/,"").trim();
+       const afterWake=heard.replace(/^.*?(ขอเพลง\s*ด้วย\s*เสียง|ขอเพลง\s*แบบ\s*เสียง|ค้นหาเพลง\s*ด้วย\s*เสียง)[,，:：\s]*/i,"").trim();
        if(afterWake.length>=2){
         voiceModeRef.current="wake";setVoiceMode("wake");setQuery(afterWake);voiceSpeakingRef.current=true;
         try{recognition.stop();}catch{}
