@@ -9,7 +9,7 @@ const TH_KEYS=["ๆไำพะัีรนยบล","ฟหกดเ้่า�
 function shuffleIds(ids:string[],avoidFirst?:string){const list=[...ids];for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}if(list.length>1&&avoidFirst&&list[0]===avoidFirst){const j=1+Math.floor(Math.random()*(list.length-1));[list[0],list[j]]=[list[j],list[0]];}return list;}
 const formatPlayback=(seconds:number)=>{if(!Number.isFinite(seconds)||seconds<0)return "00:00";const n=Math.floor(seconds);return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");};
 export default function Home(){
- const [tab,setTab]=useState<"music"|"ads">("music"),[keyboard,setKeyboard]=useState<"TH"|"EN">("TH"),[query,setQuery]=useState(""),[songs,setSongs]=useState<Song[]>([]),[current,setCurrent]=useState<Song|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[ads,setAds]=useState<Ad[]>([]),[adOrder,setAdOrder]=useState<string[]>([]),[adIndex,setAdIndex]=useState(0),[fullscreen,setFullscreen]=useState(false),[uploading,setUploading]=useState(false),[toast,setToast]=useState(""),[volume,setVolume]=useState(70),[zoom,setZoom]=useState(100),[slideshowPlaying,setSlideshowPlaying]=useState(true),[keyboardVisible,setKeyboardVisible]=useState(false),[favorites,setFavorites]=useState<Song[]>([]),[favoritesReady,setFavoritesReady]=useState(false),[songsReady,setSongsReady]=useState(false),[deleteTarget,setDeleteTarget]=useState<Ad|null>(null),[deleting,setDeleting]=useState(false),[festival,setFestival]=useState("original"),[festivalReady,setFestivalReady]=useState(false),[autoAdFullscreen,setAutoAdFullscreen]=useState(false); const [voiceListening,setVoiceListening]=useState(false); const [voiceMode,setVoiceMode]=useState<"wake"|"command">("wake"); const recognitionRef=useRef<any>(null); const voiceAutoEnabledRef=useRef(true); const voiceSpeakingRef=useRef(false); const voiceRestartTimerRef=useRef<any>(null); const voiceModeRef=useRef<"wake"|"command">("wake");
+ const [tab,setTab]=useState<"music"|"ads">("music"),[keyboard,setKeyboard]=useState<"TH"|"EN">("TH"),[query,setQuery]=useState(""),[songs,setSongs]=useState<Song[]>([]),[current,setCurrent]=useState<Song|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[ads,setAds]=useState<Ad[]>([]),[adOrder,setAdOrder]=useState<string[]>([]),[adIndex,setAdIndex]=useState(0),[fullscreen,setFullscreen]=useState(false),[uploading,setUploading]=useState(false),[toast,setToast]=useState(""),[volume,setVolume]=useState(70),[zoom,setZoom]=useState(100),[slideshowPlaying,setSlideshowPlaying]=useState(true),[keyboardVisible,setKeyboardVisible]=useState(false),[favorites,setFavorites]=useState<Song[]>([]),[favoritesReady,setFavoritesReady]=useState(false),[songsReady,setSongsReady]=useState(false),[deleteTarget,setDeleteTarget]=useState<Ad|null>(null),[deleting,setDeleting]=useState(false),[festival,setFestival]=useState("original"),[festivalReady,setFestivalReady]=useState(false),[autoAdFullscreen,setAutoAdFullscreen]=useState(false); const [voiceListening,setVoiceListening]=useState(false); const [voiceMode,setVoiceMode]=useState<"wake"|"command">("wake"); const [voiceAssistantOpen,setVoiceAssistantOpen]=useState(false); const [voiceAssistantStage,setVoiceAssistantStage]=useState<"listening"|"processing"|"speaking">("listening"); const [voiceTranscript,setVoiceTranscript]=useState(""); const recognitionRef=useRef<any>(null); const voiceAutoEnabledRef=useRef(true); const voiceSpeakingRef=useRef(false); const voiceRestartTimerRef=useRef<any>(null); const voiceModeRef=useRef<"wake"|"command">("wake");
  const player=useRef<HTMLIFrameElement>(null),fileRef=useRef<HTMLInputElement>(null),playerState=useRef(-1),resumeMusicAfterAnnouncement=useRef(false);
  const [clockTime,setClockTime]=useState("--:--:--"),[clockDate,setClockDate]=useState(""),[weather,setWeather]=useState<{temperature:number;code:number}|null>(null),[soundEnabled,setSoundEnabled]=useState(true); const [playbackTime,setPlaybackTime]=useState({currentTime:0,duration:0}); const playbackTelemetryRef=useRef(playbackTime); playbackTelemetryRef.current=playbackTime;
  const [remoteUrl,setRemoteUrl]=useState(""); const [remoteKey,setRemoteKey]=useState(""); const [stationId,setStationId]=useState(""); const [playMode,setPlayMode]=useState<"sync"|"separate">("sync"); const [isLeader,setIsLeader]=useState(false); const [remoteStatus,setRemoteStatus]=useState("กำลังเชื่อมต่อฐานข้อมูล..."); const [remoteStateVersion,setRemoteStateVersion]=useState(0); const [sharedPlaybackStatus,setSharedPlaybackStatus]=useState("ไม่ได้ใช้งาน"); const [sharedHeartbeatAt,setSharedHeartbeatAt]=useState(0); const [sharedPlaybackTime,setSharedPlaybackTime]=useState({currentTime:0,duration:0}); const [remoteQueue,setRemoteQueue]=useState<Song[]>([]); const [remoteMuted,setRemoteMuted]=useState(false);
@@ -82,9 +82,18 @@ export default function Home(){
   if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);
   voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},delay);
  }
- function finishVoiceReply(message:string){
+ function finishVoiceReply(message:string,endSession=false){
   voiceSpeakingRef.current=true;
-  void speakAnnouncement(message,true).finally(()=>scheduleVoiceRestart(900));
+  setVoiceAssistantStage("speaking");
+  void (async()=>{
+   await speakAnnouncement(message,true);
+   if(endSession){
+    await speakAnnouncement("จบการขอเพลงค่ะ",true);
+    setVoiceAssistantOpen(false);setVoiceTranscript("");
+    voiceModeRef.current="wake";setVoiceMode("wake");
+   }else setVoiceAssistantStage("listening");
+   scheduleVoiceRestart(900);
+  })();
  }
  function startAlwaysOnVoice(){
   const SpeechRecognition=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
@@ -92,9 +101,11 @@ export default function Home(){
   if(!voiceAutoEnabledRef.current||recognitionRef.current||voiceSpeakingRef.current)return;
   try{
    const recognition=new SpeechRecognition();
-   recognition.lang="th-TH";recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=3;
+   recognition.lang="th-TH";recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=3;
    recognition.onstart=()=>setVoiceListening(true);
    recognition.onresult=(event:any)=>{
+    const interim=Array.from(event.results as any).filter((r:any)=>!r.isFinal).map((r:any)=>String(r[0]?.transcript||"")).join(" ").trim();
+    if(interim)setVoiceTranscript(interim);
     for(let i=event.resultIndex||0;i<event.results.length;i++){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
@@ -105,12 +116,12 @@ export default function Home(){
       if(matchedWake){
        const afterWake=heard.replace(/^.*?(ขอเพลง\s*ด้วย\s*เสียง|ขอเพลง\s*แบบ\s*เสียง|ค้นหาเพลง\s*ด้วย\s*เสียง)[,，:：\s]*/i,"").trim();
        if(afterWake.length>=2){
-        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(afterWake);voiceSpeakingRef.current=true;
+        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(afterWake);setVoiceTranscript(afterWake);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
         try{recognition.stop();}catch{}
         notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+afterWake);
         void search(afterWake,true);
        }else{
-        voiceModeRef.current="command";setVoiceMode("command");voiceSpeakingRef.current=true;
+        voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
         try{recognition.stop();}catch{}
         finishVoiceReply("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ พูดชื่อเพลงที่ต้องการได้เลยค่ะ");
@@ -118,7 +129,7 @@ export default function Home(){
       }
      }else{
       const searchText=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim()||heard;
-      voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);voiceSpeakingRef.current=true;
+      voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);setVoiceTranscript(searchText);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
       try{recognition.stop();}catch{}
       notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
       void search(searchText,true);
@@ -153,11 +164,11 @@ export default function Home(){
    const d=await r.json();
    if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
    setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});
-   if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ");}
-   else if(voiceResponse)finishVoiceReply("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ");
+   if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ",true);}
+   else if(voiceResponse)finishVoiceReply("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ",true);
   }catch(e){
    const message=e instanceof Error?e.message:"เกิดข้อผิดพลาด";setError(message);
-   if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ");
+   if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ",true);
   }finally{setLoading(false);}
  }
  async function loadAds(){try{const r=await fetch("/api/ads",{cache:"no-store"});const d=await r.json();const items=(d.items||[]) as Ad[];setAds(items);setAdOrder(shuffleIds(items.map(ad=>ad.id)));setAdIndex(0);if(d.error)notify(d.error);}catch{notify("โหลดรายการโฆษณาไม่สำเร็จ")}}
@@ -309,6 +320,6 @@ export default function Home(){
   {fullscreen&&activeAd&&<div className="fixed inset-0 z-50 grid h-screen w-screen place-items-center overflow-hidden bg-black"><img src={adSrc(activeAd)} alt={activeAd.name} style={{transform:`scale(${zoom/100})`}} className="h-full w-full max-h-screen max-w-screen object-contain transition-transform duration-300"/><div className="pointer-events-none absolute inset-0 overflow-hidden"><div key={activeAd.id} className="glass-sheen absolute inset-0"/></div><div className="absolute right-5 top-5 flex items-center gap-2"><button onClick={()=>setZoom(z=>Math.max(50,z-10))} className="rounded-full bg-white/15 px-4 py-3 text-white">−</button><span className="rounded-full bg-black/60 px-3 py-2 text-xs text-white">{zoom}%</span><button onClick={()=>setZoom(z=>Math.min(180,z+10))} className="rounded-full bg-white/15 px-4 py-3 text-white">＋</button><button onClick={()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>notify("ไม่สามารถออกจากโหมดเต็มจอได้"));}} className="rounded-full bg-white/15 px-4 py-3 text-white hover:bg-white/25">✕ ออกจากเต็มจอ</button></div><button onClick={()=>setAdIndex(i=>(i-1+ads.length)%ads.length)} className="absolute left-4 top-1/2 rounded-full bg-white/15 px-4 py-3 text-2xl">‹</button><button onClick={()=>setAdIndex(i=>(i+1)%ads.length)} className="absolute right-4 top-1/2 rounded-full bg-white/15 px-4 py-3 text-2xl">›</button></div>}
   {keyboardVisible&&tab==="music"&&<div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={()=>setKeyboardVisible(false)}><div role="dialog" aria-modal="true" aria-label="On-screen keyboard" className="w-full max-w-[620px] rounded-3xl border border-indigo-300/25 bg-[#11182b] p-5 shadow-2xl shadow-indigo-950/60" onClick={e=>e.stopPropagation()}><div className="mb-4 flex items-center justify-between gap-3"><div><h3 className="font-bold text-white">คีย์บอร์ดบนหน้าจอ</h3><p className="mt-1 text-xs text-slate-400">พิมพ์คำค้นหาได้โดยไม่ต้องใช้คีย์บอร์ดจริง</p></div><div className="flex gap-2"><button type="button" onClick={()=>setKeyboard(k=>k==="TH"?"EN":"TH")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold text-slate-200">{keyboard==="TH"?"TH · ไทย":"EN · English"}</button><button type="button" onClick={()=>setKeyboardVisible(false)} className="rounded-lg bg-white/10 px-3 py-2 text-sm text-white">✕ ปิด</button></div></div><div className="mb-4 rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-slate-100">{query||"พิมพ์คำค้นหา..."}</div><div className="space-y-2">{(keyboard==="TH"?TH_KEYS:EN_KEYS).map((line,i)=><div key={i} className="flex justify-center gap-1.5">{line.split("").map(c=><button key={c} type="button" className="key min-w-0 flex-1 text-sm font-semibold" onClick={()=>addChar(c)}>{c}</button>)}</div>)}<div className="flex gap-1.5"><button type="button" className="key flex-1 text-xs" onClick={()=>addChar(" ")}>SPACE</button><button type="button" className="key flex-1 text-xs" onClick={()=>setQuery(q=>q.slice(0,-1))}>⌫ ลบ</button><button type="button" className="key flex-1 text-xs" onClick={()=>setQuery("")}>CLEAR</button><button type="button" className="key flex-1 bg-indigo-500 text-xs font-bold text-white" onClick={()=>{search();setKeyboardVisible(false)}}>ค้นหา ↵</button></div></div></div></div>}
   {deleteTarget&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={()=>!deleting&&setDeleteTarget(null)}><div role="alertdialog" aria-modal="true" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" className="w-full max-w-[420px] overflow-hidden rounded-3xl border border-red-300/20 bg-[#11182b] shadow-2xl shadow-black/60" onClick={e=>e.stopPropagation()}><div className="px-6 pb-5 pt-7 text-center"><div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-red-300/20 bg-red-500/10 text-3xl text-red-300 shadow-lg shadow-red-950/30">⌫</div><h3 id="delete-dialog-title" className="text-xl font-black text-white">ยืนยันการลบภาพ?</h3><p id="delete-dialog-description" className="mt-2 text-sm leading-6 text-slate-400">คุณกำลังจะลบภาพนี้ออกจากรายการ และย้ายไฟล์ไปยังถังขยะใน Google Drive</p><div className="mt-4 rounded-xl border border-white/10 bg-black/25 p-3 text-left"><p className="truncate text-sm font-semibold text-slate-200">{deleteTarget.name}</p><p className="mt-1 text-[11px] text-slate-500">การดำเนินการนี้ไม่สามารถยกเลิกจากระบบได้</p></div></div><div className="flex gap-3 border-t border-white/10 bg-black/15 p-4"><button type="button" disabled={deleting} onClick={()=>setDeleteTarget(null)} className="flex-1 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/5 disabled:opacity-50">ยกเลิก</button><button type="button" disabled={deleting} onClick={()=>deleteAd(deleteTarget)} className="flex-1 rounded-xl bg-gradient-to-r from-red-600 to-rose-500 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/30 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">{deleting?"กำลังลบ...":"ยืนยันลบภาพ"}</button></div></div></div>}
-  {toast&&<div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-indigo-300/20 bg-[#171d31] px-5 py-4 text-sm shadow-2xl">{toast}</div>}
+  {voiceAssistantOpen&&tab==="music"&&<div className="fixed inset-0 z-[85] flex items-center justify-center bg-[#050816]/75 p-6 backdrop-blur-md"><div className="relative flex w-full max-w-md flex-col items-center rounded-[2rem] border border-white/10 bg-[#0d1428]/95 px-7 py-10 text-center shadow-2xl shadow-indigo-950/50"><div className="relative mb-8 grid h-44 w-44 place-items-center"><div className={"absolute inset-0 rounded-full bg-indigo-500/20 blur-2xl "+(voiceAssistantStage==="listening"?"animate-pulse":"")}/><div className={"absolute inset-2 rounded-full border border-cyan-200/30 "+(voiceAssistantStage==="processing"?"animate-spin":"animate-pulse")}/><div className={"absolute inset-5 rounded-full border border-indigo-300/40 "+(voiceAssistantStage==="speaking"?"animate-ping":"animate-pulse")}/><div className="relative grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-indigo-500 to-violet-700 shadow-[0_0_55px_rgba(99,102,241,.55)]"><div className="h-16 w-16 rounded-full bg-white/20 blur-xl"/><div className="absolute flex items-center gap-1.5">{[0,1,2,3,4].map((n)=><span key={n} className={"w-1.5 rounded-full bg-white/90 "+(voiceAssistantStage==="listening"?"animate-pulse":"animate-bounce")} style={{height:voiceAssistantStage==="processing"?`${12+(n%2)*8}px`:`${10+Math.abs(2-n)*8}px`,animationDelay:`${n*100}ms`}}/>)}</div></div></div><div className="text-[10px] font-bold tracking-[.32em] text-cyan-200/80">CM MUSIC · VOICE ASSISTANT</div><h2 className="mt-3 text-2xl font-bold text-white">{voiceAssistantStage==="processing"?"กำลังค้นหาเพลง":voiceAssistantStage==="speaking"?"กำลังตอบกลับ":"กำลังฟังคุณอยู่ค่ะ"}</h2><p className="mt-3 min-h-12 text-sm leading-6 text-slate-300">{voiceTranscript||"พูดชื่อเพลงหรือศิลปินที่ต้องการได้เลยค่ะ"}</p><div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/>{voiceAssistantStage==="listening"?"ไมโครโฟนพร้อมรับเสียง":voiceAssistantStage==="processing"?"กำลังประมวลผลคำขอ":"กำลังพูดตอบกลับ"}</div></div></div>}\n  {toast&&<div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-indigo-300/20 bg-[#171d31] px-5 py-4 text-sm shadow-2xl">{toast}</div>}
  </main>
 }
