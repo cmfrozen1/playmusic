@@ -289,9 +289,10 @@ export default function Home(){
     if(voiceResponse){
      voiceSpeakingRef.current=true;
      setVoiceAssistantStage("speaking");
+     // Start playback immediately as soon as a matching YouTube result is found.
+     playSong(requestedSong);
      void (async()=>{
       await speakAnnouncement("พบเพลง "+requestedSong.title+" แล้วค่ะ กำลังเปิดเพลงให้ฟังนะคะ",true);
-      playSong(requestedSong);
       setVoiceAssistantOpen(false);setVoiceTranscript("");
       voiceModeRef.current="wake";setVoiceMode("wake");
       scheduleVoiceRestart(900);
