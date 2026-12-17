@@ -5,6 +5,7 @@ type VideoResult = {
   title: string;
   channel: string;
   thumbnail: string;
+  durationSeconds?: number;
 };
 
 function extractInitialData(html: string): unknown {
@@ -54,7 +55,7 @@ function textOf(value: any): string {
   return "";
 }
 
-function collectVideos(root: unknown): VideoResult[] {
+function parseDuration(value: any): number | undefined {\n  const label = textOf(value).trim();\n  if (!label || label.toUpperCase() === "LIVE") return undefined;\n  const parts = label.split(":").map((part) => Number(part));\n  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !Number.isFinite(part))) return undefined;\n  return parts.reduce((total, part) => total * 60 + part, 0);\n}\n\nfunction collectVideos(root: unknown): VideoResult[] {
   const results: VideoResult[] = [];
   const seen = new Set<string>();
 
@@ -71,7 +72,7 @@ function collectVideos(root: unknown): VideoResult[] {
           id,
           title: textOf(video.title) || "YouTube video",
           channel: textOf(video.ownerText) || textOf(video.shortBylineText) || "YouTube",
-          thumbnail: thumbnails[thumbnails.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          thumbnail: thumbnails[thumbnails.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,\n          durationSeconds: parseDuration(video.lengthText),
         });
       }
     }
