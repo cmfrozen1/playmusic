@@ -163,15 +163,33 @@ export default function Home(){
     for(let i=event.resultIndex||0;i<event.results.length;i++){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
-     const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?。、]/g,"");
+     const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?】【。]/g,"");
+      const addressed=normalized.replace(/^(สวัสดี)?น้องซีเอ็ม/,"").replace(/^ซีเอ็ม/,"");
+      const commandText=addressed||normalized;
       if(normalized.includes("ทำลายตัวเอง")){
        try{recognition.stop();}catch{}
        setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");
        finishVoiceReply("ฉันไม่สามารถทำลายตัวเองได้");
        continue;
       }
+      if(commandText.includes("สวัสดี")&&normalized.includes("น้องซีเอ็ม")){
+       voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
+       finishVoiceReply("สวัสดีค่ะ ยินดีให้บริการค่ะ เรียกน้องซีเอ็มแล้วสั่งงานได้เลยค่ะ");continue;
+      }
+      if(commandText.includes("ปิดเสียง")){
+       pendingVolumeActionRef.current=null;setRemoteMuted(true);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
+       finishVoiceReply("น้องซีเอ็มปิดเสียงเพลงให้เรียบร้อยแล้วค่ะ");continue;
+      }
+      if(commandText.includes("เพิ่มเสียง")||commandText.includes("เสียงดังขึ้น")){
+       pendingVolumeActionRef.current="increase";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
+       finishVoiceReply("น้องซีเอ็มต้องการเพิ่มเสียงกี่เปอร์เซ็นต์คะ พูดจำนวนได้เลยค่ะ");continue;
+      }
+      if(commandText.includes("ลดเสียง")||commandText.includes("เสียงเบาลง")){
+       pendingVolumeActionRef.current="decrease";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
+       finishVoiceReply("น้องซีเอ็มต้องการลดเสียงกี่เปอร์เซ็นต์คะ พูดจำนวนได้เลยค่ะ");continue;
+      }
       if(voiceModeRef.current==="wake"){
-       if(normalized==="ขอเพลงด้วยเสียง"){
+       if(commandText.includes("ขอเพลงด้วยเสียง")){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
         try{recognition.stop();}catch{}
@@ -191,7 +209,7 @@ export default function Home(){
          const next=action==="increase"?Math.min(100,volume+amount):Math.max(0,volume-amount);
          setVolume(next);setRemoteMuted(false);
          voiceModeRef.current="wake";setVoiceMode("wake");
-         finishVoiceReply(action==="increase"?"เพิ่มเสียง "+amount+" เปอร์เซ็นต์ให้เรียบร้อยแล้วค่ะ":"ลดเสียง "+amount+" เปอร์เซ็นต์ให้เรียบร้อยแล้วค่ะ");
+         finishVoiceReply(action==="increase"?"น้องซีเอ็มเพิ่มเสียงขึ้น "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์":"น้องซีเอ็มลดเสียงลง "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์");
         }
         continue;
        }
@@ -214,7 +232,7 @@ export default function Home(){
         finishVoiceReply("ต้องการลดเสียงกี่เปอร์เซ็นต์คะ");
         continue;
        }
-       const searchText=heard.trim();
+       const searchText=commandText.replace(/^(ขอเพลงด้วยเสียง)/,"").trim()||heard.trim();
        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);setVoiceTranscript(searchText);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
        try{recognition.stop();}catch{}
        notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
