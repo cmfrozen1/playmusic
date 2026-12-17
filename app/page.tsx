@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-type Song={id:string;title:string;channel:string;thumbnail:string};
+type Song={id:string;title:string;channel:string;thumbnail:string;durationSeconds?:number};
 type Ad={id:string;name:string;url:string;mimeType?:string};
 const GAS_FOLDER="1p0lkus6PRQfHurta1n37LTVhEVceVUhs";
 const EN_KEYS=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
@@ -285,7 +285,7 @@ export default function Home(){
    if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ",true);}
    else{
     // Search success: automatically play the top YouTube result instead of waiting for a manual click.
-    const requestedSong=d.items[0] as Song;
+    const requestedSong=(d.items.find((song:Song)=>Number(song.durationSeconds)>=120)||d.items[0]) as Song;
     if(voiceResponse){
      // Do not play a spoken confirmation over the requested song. Start playback
      // immediately, close the voice panel, and return to wake-word listening.
