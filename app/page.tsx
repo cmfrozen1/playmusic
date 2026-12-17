@@ -301,7 +301,7 @@ export default function Home(){
    const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
    if(state===null)return;
    playerState.current=state;
-   if(state===1&&ads.length>0)setAutoAdFullscreen(true);
+   if(state===1){lastEndedSongRef.current="";if(ads.length>0)setAutoAdFullscreen(true);}
    if(state!==0||!isLeader||!current?.id||lastEndedSongRef.current===current.id||advancingQueueRef.current)return;
    const endedSongId=current.id;
    lastEndedSongRef.current=endedSongId;
