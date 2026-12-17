@@ -117,7 +117,7 @@ export default function Home(){
        }
       }
      }else{
-      const searchText=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\\s*/i,"").trim()||heard;
+      const searchText=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim()||heard;
       voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);voiceSpeakingRef.current=true;
       try{recognition.stop();}catch{}
       notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
