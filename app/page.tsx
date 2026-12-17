@@ -164,30 +164,26 @@ export default function Home(){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
      const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?。、]/g,"");
-     const wakeWords=["ขอเพลงด้วยเสียง","ขอเพลงแบบเสียง","ค้นหาเพลงด้วยเสียง","ขอเพลง"];
-     const matchedWake=wakeWords.find(word=>normalized.includes(word));
-     if(voiceModeRef.current==="wake"){
-      if(matchedWake){
-       const afterWake=heard.replace(/^.*?(ขอเพลง\s*ด้วย\s*เสียง|ขอเพลง\s*แบบ\s*เสียง|ค้นหาเพลง\s*ด้วย\s*เสียง|ขอเพลง)[,，:：\s]*/i,"").trim();
-       if(afterWake.length>=2){
-        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(afterWake);setVoiceTranscript(afterWake);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
-        try{recognition.stop();}catch{}
-        notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+afterWake);
-        void search(afterWake,true);
-       }else{
+      if(normalized.includes("ทำลายตัวเอง")){
+       try{recognition.stop();}catch{}
+       setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");
+       finishVoiceReply("ฉันไม่สามารถทำลายตัวเองได้");
+       continue;
+      }
+      if(voiceModeRef.current==="wake"){
+       if(normalized==="ขอเพลง"){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
         try{recognition.stop();}catch{}
         finishVoiceReply("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ พูดชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
+      }else{
+       const searchText=heard.trim();
+       voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);setVoiceTranscript(searchText);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
+       try{recognition.stop();}catch{}
+       notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
+       void search(searchText,true);
       }
-     }else{
-      const searchText=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim()||heard;
-      voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);setVoiceTranscript(searchText);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
-      try{recognition.stop();}catch{}
-      notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
-      void search(searchText,true);
-     }
     }
    };
    recognition.onerror=(event:any)=>{
