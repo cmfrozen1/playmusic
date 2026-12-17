@@ -9,7 +9,7 @@ const TH_KEYS=["ๆไำพะัีรนยบล","ฟหกดเ้่า�
 function shuffleIds(ids:string[],avoidFirst?:string){const list=[...ids];for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}if(list.length>1&&avoidFirst&&list[0]===avoidFirst){const j=1+Math.floor(Math.random()*(list.length-1));[list[0],list[j]]=[list[j],list[0]];}return list;}
 const formatPlayback=(seconds:number)=>{if(!Number.isFinite(seconds)||seconds<0)return "00:00";const n=Math.floor(seconds);return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");};
 export default function Home(){
- const [tab,setTab]=useState<"music"|"ads">("music"),[keyboard,setKeyboard]=useState<"TH"|"EN">("TH"),[query,setQuery]=useState(""),[songs,setSongs]=useState<Song[]>([]),[current,setCurrent]=useState<Song|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[ads,setAds]=useState<Ad[]>([]),[adOrder,setAdOrder]=useState<string[]>([]),[adIndex,setAdIndex]=useState(0),[fullscreen,setFullscreen]=useState(false),[uploading,setUploading]=useState(false),[toast,setToast]=useState(""),[volume,setVolume]=useState(70),[zoom,setZoom]=useState(100),[slideshowPlaying,setSlideshowPlaying]=useState(true),[keyboardVisible,setKeyboardVisible]=useState(false),[favorites,setFavorites]=useState<Song[]>([]),[favoritesReady,setFavoritesReady]=useState(false),[songsReady,setSongsReady]=useState(false),[deleteTarget,setDeleteTarget]=useState<Ad|null>(null),[deleting,setDeleting]=useState(false),[festival,setFestival]=useState("original"),[festivalReady,setFestivalReady]=useState(false),[autoAdFullscreen,setAutoAdFullscreen]=useState(false); const [voiceListening,setVoiceListening]=useState(false); const [voiceMode,setVoiceMode]=useState<"wake"|"command">("wake"); const [voiceAssistantOpen,setVoiceAssistantOpen]=useState(false); const [voiceAssistantStage,setVoiceAssistantStage]=useState<"listening"|"processing"|"speaking">("listening"); const [voiceTranscript,setVoiceTranscript]=useState(""); const recognitionRef=useRef<any>(null); const voiceReplayRef=useRef<Song|null>(null); const voiceAutoEnabledRef=useRef(true); const voiceSpeakingRef=useRef(false); const voiceRestartTimerRef=useRef<any>(null); const voiceModeRef=useRef<"wake"|"command">("wake");
+ const [tab,setTab]=useState<"music"|"ads">("music"),[keyboard,setKeyboard]=useState<"TH"|"EN">("TH"),[query,setQuery]=useState(""),[songs,setSongs]=useState<Song[]>([]),[current,setCurrent]=useState<Song|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(""),[ads,setAds]=useState<Ad[]>([]),[adOrder,setAdOrder]=useState<string[]>([]),[adIndex,setAdIndex]=useState(0),[fullscreen,setFullscreen]=useState(false),[uploading,setUploading]=useState(false),[toast,setToast]=useState(""),[volume,setVolume]=useState(70),[zoom,setZoom]=useState(100),[slideshowPlaying,setSlideshowPlaying]=useState(true),[keyboardVisible,setKeyboardVisible]=useState(false),[favorites,setFavorites]=useState<Song[]>([]),[favoritesReady,setFavoritesReady]=useState(false),[songsReady,setSongsReady]=useState(false),[deleteTarget,setDeleteTarget]=useState<Ad|null>(null),[deleting,setDeleting]=useState(false),[festival,setFestival]=useState("original"),[festivalReady,setFestivalReady]=useState(false),[autoAdFullscreen,setAutoAdFullscreen]=useState(false); const [voiceListening,setVoiceListening]=useState(false); const [voiceMode,setVoiceMode]=useState<"wake"|"command">("wake"); const [voiceAssistantOpen,setVoiceAssistantOpen]=useState(false); const [voiceAssistantStage,setVoiceAssistantStage]=useState<"listening"|"processing"|"speaking">("listening"); const [voiceTranscript,setVoiceTranscript]=useState(""); const recognitionRef=useRef<any>(null); const voiceReplayRef=useRef<Song|null>(null); const voiceAutoEnabledRef=useRef(true); const voiceSpeakingRef=useRef(false); const voiceRestartTimerRef=useRef<any>(null); const voiceModeRef=useRef<"wake"|"command">("wake"); const pendingVolumeActionRef=useRef<"increase"|"decrease"|null>(null);
  const player=useRef<HTMLIFrameElement>(null),fileRef=useRef<HTMLInputElement>(null),playerState=useRef(-1),resumeMusicAfterAnnouncement=useRef(false);
  const [clockTime,setClockTime]=useState("--:--:--"),[clockDate,setClockDate]=useState(""),[weather,setWeather]=useState<{temperature:number;code:number}|null>(null),[soundEnabled,setSoundEnabled]=useState(true); const [playbackTime,setPlaybackTime]=useState({currentTime:0,duration:0}); const playbackTelemetryRef=useRef(playbackTime); playbackTelemetryRef.current=playbackTime;
  const [remoteUrl,setRemoteUrl]=useState(""); const [remoteKey,setRemoteKey]=useState(""); const [stationId,setStationId]=useState(""); const [playMode,setPlayMode]=useState<"sync"|"separate">("sync"); const [isLeader,setIsLeader]=useState(false); const [remoteStatus,setRemoteStatus]=useState("กำลังเชื่อมต่อฐานข้อมูล..."); const [remoteStateVersion,setRemoteStateVersion]=useState(0); const [sharedPlaybackStatus,setSharedPlaybackStatus]=useState("ไม่ได้ใช้งาน"); const [sharedHeartbeatAt,setSharedHeartbeatAt]=useState(0); const [sharedPlaybackTime,setSharedPlaybackTime]=useState({currentTime:0,duration:0}); const [remoteQueue,setRemoteQueue]=useState<Song[]>([]); const [remoteMuted,setRemoteMuted]=useState(false);
@@ -178,6 +178,42 @@ export default function Home(){
         finishVoiceReply("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ พูดชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
       }else{
+       if(pendingVolumeActionRef.current){
+        const action=pendingVolumeActionRef.current;
+        pendingVolumeActionRef.current=null;
+        const digits=normalized.match(/\d{1,3}/);
+        const thaiTens:Record<string,number>={"สิบ":10,"ยี่สิบ":20,"สามสิบ":30,"สี่สิบ":40,"ห้าสิบ":50,"หกสิบ":60,"เจ็ดสิบ":70,"แปดสิบ":80,"เก้าสิบ":90,"หนึ่งร้อย":100,"ร้อย":100};
+        const amount=digits?Number(digits[0]):(Object.entries(thaiTens).find(([word])=>normalized.includes(word))?.[1]||NaN);
+        if(!Number.isFinite(amount)||amount<1||amount>100){
+         voiceModeRef.current="wake";setVoiceMode("wake");
+         finishVoiceReply("ขออภัยค่ะ กรุณาระบุจำนวนเปอร์เซ็นต์ตั้งแต่ 1 ถึง 100 ค่ะ");
+        }else{
+         const next=action==="increase"?Math.min(100,volume+amount):Math.max(0,volume-amount);
+         setVolume(next);setRemoteMuted(false);
+         voiceModeRef.current="wake";setVoiceMode("wake");
+         finishVoiceReply(action==="increase"?"เพิ่มเสียง "+amount+" เปอร์เซ็นต์ให้เรียบร้อยแล้วค่ะ":"ลดเสียง "+amount+" เปอร์เซ็นต์ให้เรียบร้อยแล้วค่ะ");
+        }
+        continue;
+       }
+       if(normalized.includes("ปิดเสียง")){
+        setRemoteMuted(true);voiceModeRef.current="wake";setVoiceMode("wake");
+        setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+        try{recognition.stop();}catch{}
+        finishVoiceReply("ปิดเสียงเพลงให้เรียบร้อยแล้วค่ะ");
+        continue;
+       }
+       if(normalized.includes("เพิ่มเสียง")){
+        pendingVolumeActionRef.current="increase";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+        try{recognition.stop();}catch{}
+        finishVoiceReply("ต้องการเพิ่มเสียงกี่เปอร์เซ็นต์คะ");
+        continue;
+       }
+       if(normalized.includes("ลดเสียง")){
+        pendingVolumeActionRef.current="decrease";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+        try{recognition.stop();}catch{}
+        finishVoiceReply("ต้องการลดเสียงกี่เปอร์เซ็นต์คะ");
+        continue;
+       }
        const searchText=heard.trim();
        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);setVoiceTranscript(searchText);setVoiceAssistantOpen(true);setVoiceAssistantStage("processing");voiceSpeakingRef.current=true;
        try{recognition.stop();}catch{}
