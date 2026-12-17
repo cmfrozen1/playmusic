@@ -287,16 +287,13 @@ export default function Home(){
     // Search success: automatically play the top YouTube result instead of waiting for a manual click.
     const requestedSong=d.items[0] as Song;
     if(voiceResponse){
-     voiceSpeakingRef.current=true;
-     setVoiceAssistantStage("speaking");
-     // Start playback immediately as soon as a matching YouTube result is found.
+     // Do not play a spoken confirmation over the requested song. Start playback
+     // immediately, close the voice panel, and return to wake-word listening.
      playSong(requestedSong);
-     void (async()=>{
-      await speakAnnouncement("พบเพลง "+requestedSong.title+" แล้วค่ะ กำลังเปิดเพลงให้ฟังนะคะ",true);
-      setVoiceAssistantOpen(false);setVoiceTranscript("");
-      voiceModeRef.current="wake";setVoiceMode("wake");
-      scheduleVoiceRestart(900);
-     })();
+     notify("พบเพลงแล้ว · กำลังเปิด "+requestedSong.title);
+     setVoiceAssistantOpen(false);setVoiceTranscript("");
+     voiceModeRef.current="wake";setVoiceMode("wake");
+     scheduleVoiceRestart(900);
     }else{
      playSong(requestedSong);
      notify("พบเพลงแล้ว · กำลังเปิด "+requestedSong.title);
