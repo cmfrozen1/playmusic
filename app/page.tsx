@@ -19,44 +19,43 @@ export default function Home(){
   const wasPlaying=playerState.current===1;
   if(wasPlaying)player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}),"*");
   resumeMusicAfterAnnouncement.current=wasPlaying;
-  if(announcementAudio.current){announcementAudio.current.pause();announcementAudio.current=null;}
   const resumeMusic=()=>{
    if(resumeMusicAfterAnnouncement.current){
     player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"playVideo",args:[]}),"*");
     resumeMusicAfterAnnouncement.current=false;
    }
   };
+  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
+   resumeMusic();notify("เบราว์เซอร์นี้ไม่รองรับเสียงตอบกลับ กรุณาใช้ Google Chrome หรือ Microsoft Edge");return;
+  }
   try{
-   notify("กำลังสร้างเสียงประกาศภาษาไทย...");
-   const response=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:message})});
-   if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||"ระบบสร้างเสียงภาษาไทยไม่สำเร็จ");}
-   const blob=await response.blob();
-   if(!blob.size)throw new Error("ระบบไม่ได้ส่งไฟล์เสียงกลับมา");
-   const audioUrl=URL.createObjectURL(blob);
-   const audio=new Audio(audioUrl);
-   announcementAudio.current=audio;
-   audio.volume=1;
-   audio.onended=()=>{URL.revokeObjectURL(audioUrl);announcementAudio.current=null;resumeMusic();};
-   audio.onerror=()=>{URL.revokeObjectURL(audioUrl);announcementAudio.current=null;resumeMusic();notify("เล่นไฟล์เสียงประกาศไม่สำเร็จ");};
-   await audio.play();
-   notify("กำลังประกาศด้วยเสียงภาษาไทย");
-  }catch(error){
-   if(typeof window!=="undefined"&&"speechSynthesis" in window){
-    try{
-     window.speechSynthesis.cancel();
-     const utterance=new SpeechSynthesisUtterance(message);
-     utterance.lang="th-TH";utterance.rate=0.92;utterance.pitch=1;utterance.volume=1;
-     const thaiVoice=window.speechSynthesis.getVoices().find(voice=>voice.lang.toLowerCase().startsWith("th"));
-     if(thaiVoice)utterance.voice=thaiVoice;
-     utterance.onend=()=>resumeMusic();
-     utterance.onerror=()=>{resumeMusic();notify("เสียงประกาศไม่พร้อมใช้งาน กรุณาตรวจสอบเสียงภาษาไทยในเบราว์เซอร์");};
-     window.speechSynthesis.speak(utterance);
-     notify("ใช้เสียงภาษาไทยจากเบราว์เซอร์แทนระบบเสียงออนไลน์");
-     return;
-    }catch{}
+   window.speechSynthesis.cancel();
+   // Chrome may load its available voices asynchronously after the page opens.
+   let voices=window.speechSynthesis.getVoices();
+   if(!voices.length){
+    await new Promise<void>(resolve=>{
+     let done=false;
+     const finish=()=>{if(done)return;done=true;window.speechSynthesis.removeEventListener("voiceschanged",finish);resolve();};
+     window.speechSynthesis.addEventListener("voiceschanged",finish);
+     window.setTimeout(finish,1200);
+   });
+    voices=window.speechSynthesis.getVoices();
    }
+   const utterance=new SpeechSynthesisUtterance(message);
+   utterance.lang="th-TH";utterance.rate=0.9;utterance.pitch=1;utterance.volume=1;
+   const thaiVoice=voices.find(voice=>voice.lang.toLowerCase()==="th-th")||voices.find(voice=>voice.lang.toLowerCase().startsWith("th"));
+   if(thaiVoice)utterance.voice=thaiVoice;
+   let finished=false;
+   const finish=()=>{if(finished)return;finished=true;resumeMusic();};
+   utterance.onstart=()=>notify(thaiVoice?"กำลังตอบกลับด้วยเสียงภาษาไทย":"กำลังลองใช้เสียงภาษาไทยจากเบราว์เซอร์");
+   utterance.onend=finish;
+   utterance.onerror=(event:any)=>{finish();notify("เบราว์เซอร์ไม่สามารถสร้างเสียงตอบกลับได้ ("+(event.error||"speech error")+") กรุณาตรวจสอบเสียงพูดใน Chrome");};
+   window.speechSynthesis.speak(utterance);
+   // Recover if the browser never fires onend/onerror.
+   window.setTimeout(finish,20000);
+  }catch(error){
    resumeMusic();
-   notify(error instanceof Error?error.message:"ไม่สามารถสร้างเสียงประกาศได้");
+   notify(error instanceof Error?error.message:"ไม่สามารถเล่นเสียงตอบกลับได้");
   }
  };
  useEffect(()=>{
@@ -87,9 +86,10 @@ export default function Home(){
        voiceModeRef.current="command";setVoiceMode("command");voiceSpeakingRef.current=true;
        notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
        try{recognition.stop();}catch{}
-       void speakAnnouncement("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ",true);
        if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);
-       voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},4500);
+       void speakAnnouncement("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ",true).finally(()=>{
+        voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},900);
+       });
       }
      }else{
       const command=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim();
