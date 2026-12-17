@@ -124,7 +124,7 @@ export default function Home(){
    await speakAnnouncement("ระบบเสียงและไมโครโฟนพร้อมใช้งานแล้วค่ะ",true);
    voiceSpeakingRef.current=false;
    startAlwaysOnVoice();
-   notify("เปิดระบบโต้ตอบด้วยเสียงแล้วค่ะ พูดว่า ขอเพลง ได้เลย");
+   notify("เปิดระบบโต้ตอบด้วยเสียงแล้วค่ะ พูดว่า ขอเพลงด้วยเสียง ได้เลย");
   }catch(error){
    voiceSpeakingRef.current=false;
    notify(error instanceof Error?error.message:"เปิดไมโครโฟนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ไมโครโฟน");
@@ -171,7 +171,7 @@ export default function Home(){
        continue;
       }
       if(voiceModeRef.current==="wake"){
-       if(normalized==="ขอเพลง"){
+       if(normalized==="ขอเพลงด้วยเสียง"){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
         try{recognition.stop();}catch{}
