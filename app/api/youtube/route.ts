@@ -55,7 +55,15 @@ function textOf(value: any): string {
   return "";
 }
 
-function parseDuration(value: any): number | undefined {\n  const label = textOf(value).trim();\n  if (!label || label.toUpperCase() === "LIVE") return undefined;\n  const parts = label.split(":").map((part) => Number(part));\n  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !Number.isFinite(part))) return undefined;\n  return parts.reduce((total, part) => total * 60 + part, 0);\n}\n\nfunction collectVideos(root: unknown): VideoResult[] {
+function parseDuration(value: any): number | undefined {
+  const label = textOf(value).trim();
+  if (!label || label.toUpperCase() === "LIVE") return undefined;
+  const parts = label.split(":").map((part) => Number(part));
+  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !Number.isFinite(part))) return undefined;
+  return parts.reduce((total, part) => total * 60 + part, 0);
+}
+
+function collectVideos(root: unknown): VideoResult[] {
   const results: VideoResult[] = [];
   const seen = new Set<string>();
 
