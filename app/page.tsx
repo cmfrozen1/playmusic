@@ -176,17 +176,31 @@ export default function Home(){
        voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
        finishVoiceReply("สวัสดีค่ะ ยินดีให้บริการค่ะ เรียกดีเจซีเอ็มแล้วสั่งงานได้เลยค่ะ");continue;
       }
-      if(commandText.includes("ปิดเสียง")){
-       pendingVolumeActionRef.current=null;setRemoteMuted(true);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
-       finishVoiceReply("ดีเจซีเอ็มปิดเสียงเพลงให้เรียบร้อยแล้วค่ะ");continue;
+      if(commandText.includes("ยกเลิก")||commandText.includes("ปิดหน้าต่าง")||commandText.includes("ปิดหน้าจอ")){
+       pendingVolumeActionRef.current=null;voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);setVoiceTranscript("");voiceSpeakingRef.current=false;
+       try{recognition.stop();}catch{}scheduleVoiceRestart(300);continue;
+      }
+      if(commandText.includes("ปิดเสียง")||commandText.includes("mute")){
+       pendingVolumeActionRef.current=null;setRemoteMuted(true);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+       if(remoteKey&&stationId)void fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{volume,muted:true}})}).catch(()=>{});
+       try{recognition.stop();}catch{}finishVoiceReply("ดีเจซีเอ็มปิดเสียงเพลงให้เรียบร้อยแล้วค่ะ");continue;
+      }
+      if(commandText.includes("เปิดเสียง")||commandText.includes("unmute")){
+       pendingVolumeActionRef.current=null;setRemoteMuted(false);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+       if(remoteKey&&stationId)void fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{volume,muted:false}})}).catch(()=>{});
+       try{recognition.stop();}catch{}finishVoiceReply("ดีเจซีเอ็มเปิดเสียงเพลงให้แล้วค่ะ");continue;
       }
       if(commandText.includes("เพิ่มเสียง")||commandText.includes("เสียงดังขึ้น")){
-       pendingVolumeActionRef.current="increase";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
-       finishVoiceReply("ดีเจซีเอ็มต้องการเพิ่มเสียงกี่เปอร์เซ็นต์คะ พูดจำนวนได้เลยค่ะ");continue;
+       const match=normalized.match(/\\d{1,3}/);const amount=match?Math.min(100,Math.max(1,Number(match[0]))):10;const next=Math.min(100,volume+amount);
+       pendingVolumeActionRef.current=null;setVolume(next);setRemoteMuted(false);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+       if(remoteKey&&stationId)void fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{volume:next,muted:false}})}).catch(()=>{});
+       try{recognition.stop();}catch{}finishVoiceReply("เพิ่มเสียงขึ้น "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์ค่ะ");continue;
       }
       if(commandText.includes("ลดเสียง")||commandText.includes("เสียงเบาลง")){
-       pendingVolumeActionRef.current="decrease";setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
-       finishVoiceReply("ดีเจซีเอ็มต้องการลดเสียงกี่เปอร์เซ็นต์คะ พูดจำนวนได้เลยค่ะ");continue;
+       const match=normalized.match(/\\d{1,3}/);const amount=match?Math.min(100,Math.max(1,Number(match[0]))):10;const next=Math.max(0,volume-amount);
+       pendingVolumeActionRef.current=null;setVolume(next);setRemoteMuted(false);voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");
+       if(remoteKey&&stationId)void fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{volume:next,muted:false}})}).catch(()=>{});
+       try{recognition.stop();}catch{}finishVoiceReply("ลดเสียงลง "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์ค่ะ");continue;
       }
       if(voiceModeRef.current==="wake"){
        if(commandText.includes("ขอเพลงด้วยเสียง")){
