@@ -203,7 +203,7 @@ export default function Home(){
        try{recognition.stop();}catch{}finishVoiceReply("ลดเสียงลง "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์ค่ะ");continue;
       }
       if(voiceModeRef.current==="wake"){
-       if(commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")){
+       if(commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")||commandText.includes("ขอเพลงด้วยเสียง")){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("ดีเจซีเอ็มพร้อมรับคำขอเพลงแล้ว");
         try{recognition.stop();}catch{}
