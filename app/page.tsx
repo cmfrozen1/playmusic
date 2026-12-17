@@ -219,7 +219,24 @@ export default function Home(){
    if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
    setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});
    if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ",true);}
-   else if(voiceResponse)finishVoiceReply("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ",true);
+   else{
+    // Search success: automatically play the top YouTube result instead of waiting for a manual click.
+    const requestedSong=d.items[0] as Song;
+    if(voiceResponse){
+     voiceSpeakingRef.current=true;
+     setVoiceAssistantStage("speaking");
+     void (async()=>{
+      await speakAnnouncement("พบเพลง "+requestedSong.title+" แล้วค่ะ กำลังเปิดเพลงให้ฟังนะคะ",true);
+      playSong(requestedSong);
+      setVoiceAssistantOpen(false);setVoiceTranscript("");
+      voiceModeRef.current="wake";setVoiceMode("wake");
+      scheduleVoiceRestart(900);
+     })();
+    }else{
+     playSong(requestedSong);
+     notify("พบเพลงแล้ว · กำลังเปิด "+requestedSong.title);
+    }
+   }
   }catch(e){
    const message=e instanceof Error?e.message:"เกิดข้อผิดพลาด";setError(message);
    if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ",true);
