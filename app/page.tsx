@@ -78,6 +78,14 @@ export default function Home(){
  const testSpeech=()=>{void speakAnnouncement("บริษัท เชียงใหม่โฟรเซ่นฟูดส์ จำกัด มหาชน ยินดีต้อนรับค่ะ",true);};
  const weatherDescription=(code:number)=>code===0?"ท้องฟ้าแจ่มใส":code<=3?"มีเมฆบางส่วน":code<=48?"มีหมอก":code<=57?"ฝนละออง":code<=67?"ฝนตก":code<=77?"หิมะ":code<=82?"ฝนตกเป็นช่วง":code<=86?"หิมะตก":code>=95?"ฝนฟ้าคะนอง":"สภาพอากาศเปลี่ยนแปลง";
  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(""),3200)};
+ function scheduleVoiceRestart(delay=900){
+  if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);
+  voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},delay);
+ }
+ function finishVoiceReply(message:string){
+  voiceSpeakingRef.current=true;
+  void speakAnnouncement(message,true).finally(()=>scheduleVoiceRestart(900));
+ }
  function startAlwaysOnVoice(){
   const SpeechRecognition=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
   if(!SpeechRecognition){notify("เบราว์เซอร์นี้ไม่รองรับการฟังเสียงอัตโนมัติ กรุณาใช้ Google Chrome หรือ Microsoft Edge");return;}
@@ -90,24 +98,28 @@ export default function Home(){
     for(let i=event.resultIndex||0;i<event.results.length;i++){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
-     const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?。、]/g,"");
+     const compact=heard.replace(/[\\s\\u200b]/g,"");
+     const normalized=compact.replace(/[.,!?。、]/g,"");
      const wakeWords=["ขอเพลงด้วยเสียง","ขอเพลงแบบเสียง","ค้นหาเพลงด้วยเสียง"];
-     const isWake=wakeWords.some(word=>normalized.includes(word.replace(/\s/g,"")));
+     const matchedWake=wakeWords.find(word=>normalized.includes(word));
      if(voiceModeRef.current==="wake"){
-      if(isWake){
-       voiceModeRef.current="command";setVoiceMode("command");voiceSpeakingRef.current=true;
-       notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
-       try{recognition.stop();}catch{}
-       if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);
-       void speakAnnouncement("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ",true).finally(()=>{
-        voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},900);
-       });
+      if(matchedWake){
+       const afterWake=compact.slice(compact.indexOf(matchedWake)+matchedWake.length).replace(/^[,，:：ฯ]+/,"").trim();
+       if(afterWake.length>=2){
+        voiceModeRef.current="wake";setVoiceMode("wake");setQuery(afterWake);voiceSpeakingRef.current=true;
+        try{recognition.stop();}catch{}
+        notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+afterWake);
+        void search(afterWake,true);
+       }else{
+        voiceModeRef.current="command";setVoiceMode("command");voiceSpeakingRef.current=true;
+        notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
+        try{recognition.stop();}catch{}
+        finishVoiceReply("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ พูดชื่อเพลงที่ต้องการได้เลยค่ะ");
+       }
       }
      }else{
-      const command=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim();
-      const searchText=command||heard;
-      voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);
-      voiceSpeakingRef.current=true;
+      const searchText=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\\s*/i,"").trim()||heard;
+      voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);voiceSpeakingRef.current=true;
       try{recognition.stop();}catch{}
       notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
       void search(searchText,true);
@@ -134,9 +146,21 @@ export default function Home(){
   const timer=window.setTimeout(()=>startAlwaysOnVoice(),1200);
   return()=>{voiceAutoEnabledRef.current=false;if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);window.clearTimeout(timer);try{recognitionRef.current?.stop();}catch{}};
  },[]);
-
- function resumeVoiceAfterReply(){if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},7500)}
- async function search(q=query,voiceResponse=false){if(!q.trim())return;setLoading(true);setError("");try{const r=await fetch("/api/youtube?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse){void speakAnnouncement("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ",true);resumeVoiceAfterReply();}}else if(voiceResponse){void speakAnnouncement("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ",true);resumeVoiceAfterReply();}}catch(e){const message=e instanceof Error?e.message:"เกิดข้อผิดพลาด";setError(message);if(voiceResponse){void speakAnnouncement("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ",true);resumeVoiceAfterReply();}}finally{setLoading(false)}}
+ async function search(q=query,voiceResponse=false){
+  if(!q.trim())return;
+  setLoading(true);setError("");
+  try{
+   const r=await fetch("/api/youtube?q="+encodeURIComponent(q));
+   const d=await r.json();
+   if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
+   setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});
+   if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ");}
+   else if(voiceResponse)finishVoiceReply("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ");
+  }catch(e){
+   const message=e instanceof Error?e.message:"เกิดข้อผิดพลาด";setError(message);
+   if(voiceResponse)finishVoiceReply("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ");
+  }finally{setLoading(false);}
+ }
  async function loadAds(){try{const r=await fetch("/api/ads",{cache:"no-store"});const d=await r.json();const items=(d.items||[]) as Ad[];setAds(items);setAdOrder(shuffleIds(items.map(ad=>ad.id)));setAdIndex(0);if(d.error)notify(d.error);}catch{notify("โหลดรายการโฆษณาไม่สำเร็จ")}}
  useEffect(()=>{try{let id=localStorage.getItem("cm-music-station-id");if(!id){id=typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));localStorage.setItem("cm-music-station-id",id);}setStationId(id);}catch{setStationId("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));}},[]);
  useEffect(()=>{if(!stationId)return;let alive=true;let timer:number|undefined;const loadRemote=async()=>{try{const r=await fetch("/api/remote?action=bootstrap",{cache:"no-store"});const d=await r.json();if(!alive)return;if(!r.ok||!d.ok||!d.remoteKey){setRemoteStatus(d.error||"ยังไม่ได้ตั้งค่าฐานข้อมูล กรุณารัน initdatabase()");return;}const url=window.location.origin+"/remote?key="+encodeURIComponent(d.remoteKey)+"&stationId="+encodeURIComponent(stationId);setRemoteKey(d.remoteKey);setRemoteUrl(url);setPlayMode(d.state?.mode==="separate"?"separate":"sync");setRemoteStatus("REMOTE READY");}catch{if(alive)setRemoteStatus("เชื่อมต่อ Google Apps Script ไม่สำเร็จ · กำลังลองใหม่");}};loadRemote();timer=window.setInterval(()=>{if(alive&&!remoteKey)loadRemote();},5000);return()=>{alive=false;if(timer)window.clearInterval(timer);};},[remoteKey,stationId]);
