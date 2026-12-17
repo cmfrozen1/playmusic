@@ -95,8 +95,10 @@ export default function Home(){
       const command=heard.replace(/^.*?(ขอเพลง|เปิดเพลง|ค้นหาเพลง)\s*/i,"").trim();
       const searchText=command||heard;
       voiceModeRef.current="wake";setVoiceMode("wake");setQuery(searchText);
+      voiceSpeakingRef.current=true;
+      try{recognition.stop();}catch{}
       notify("รับคำขอเพลงแล้ว · กำลังค้นหา "+searchText);
-      void search(searchText);
+      void search(searchText,true);
      }
     }
    };
@@ -121,7 +123,8 @@ export default function Home(){
   return()=>{voiceAutoEnabledRef.current=false;if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);window.clearTimeout(timer);try{recognitionRef.current?.stop();}catch{}};
  },[]);
 
- async function search(q=query){if(!q.trim())return;setLoading(true);setError("");try{const r=await fetch("/api/youtube?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});if(!d.items?.length)setError("ไม่พบเพลงที่ค้นหา");}catch(e){setError(e instanceof Error?e.message:"เกิดข้อผิดพลาด");}finally{setLoading(false)}}
+ function resumeVoiceAfterReply(){if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);voiceRestartTimerRef.current=window.setTimeout(()=>{voiceSpeakingRef.current=false;startAlwaysOnVoice();},7500)}
+ async function search(q=query,voiceResponse=false){if(!q.trim())return;setLoading(true);setError("");try{const r=await fetch("/api/youtube?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");setSongs(prev=>{const merged=[...(d.items||[]),...prev];const unique=merged.filter((song,index)=>merged.findIndex(x=>x.id===song.id)===index);return unique;});if(!d.items?.length){setError("ไม่พบเพลงที่ค้นหา");if(voiceResponse){void speakAnnouncement("ขออภัยค่ะ ไม่พบเพลง "+q+" ลองพูดชื่อเพลงอีกครั้งได้นะคะ",true);resumeVoiceAfterReply();}}else if(voiceResponse){void speakAnnouncement("ค้นหาเพลง "+q+" เรียบร้อยแล้วค่ะ พบ "+d.items.length+" รายการ แสดงผลบนหน้าจอแล้วค่ะ",true);resumeVoiceAfterReply();}}catch(e){const message=e instanceof Error?e.message:"เกิดข้อผิดพลาด";setError(message);if(voiceResponse){void speakAnnouncement("ขออภัยค่ะ ระบบค้นหาเพลงขัดข้อง กรุณาลองใหม่อีกครั้งนะคะ",true);resumeVoiceAfterReply();}}finally{setLoading(false)}}
  async function loadAds(){try{const r=await fetch("/api/ads",{cache:"no-store"});const d=await r.json();const items=(d.items||[]) as Ad[];setAds(items);setAdOrder(shuffleIds(items.map(ad=>ad.id)));setAdIndex(0);if(d.error)notify(d.error);}catch{notify("โหลดรายการโฆษณาไม่สำเร็จ")}}
  useEffect(()=>{try{let id=localStorage.getItem("cm-music-station-id");if(!id){id=typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));localStorage.setItem("cm-music-station-id",id);}setStationId(id);}catch{setStationId("station-"+Math.random().toString(36).slice(2)+Date.now().toString(36));}},[]);
  useEffect(()=>{if(!stationId)return;let alive=true;let timer:number|undefined;const loadRemote=async()=>{try{const r=await fetch("/api/remote?action=bootstrap",{cache:"no-store"});const d=await r.json();if(!alive)return;if(!r.ok||!d.ok||!d.remoteKey){setRemoteStatus(d.error||"ยังไม่ได้ตั้งค่าฐานข้อมูล กรุณารัน initdatabase()");return;}const url=window.location.origin+"/remote?key="+encodeURIComponent(d.remoteKey)+"&stationId="+encodeURIComponent(stationId);setRemoteKey(d.remoteKey);setRemoteUrl(url);setPlayMode(d.state?.mode==="separate"?"separate":"sync");setRemoteStatus("REMOTE READY");}catch{if(alive)setRemoteStatus("เชื่อมต่อ Google Apps Script ไม่สำเร็จ · กำลังลองใหม่");}};loadRemote();timer=window.setInterval(()=>{if(alive&&!remoteKey)loadRemote();},5000);return()=>{alive=false;if(timer)window.clearInterval(timer);};},[remoteKey,stationId]);
