@@ -77,6 +77,32 @@ export default function Home(){
  useEffect(()=>{if(!festivalReady)return;try{localStorage.setItem("cm-music-festival",festival);}catch{}},[festival,festivalReady]);
  useEffect(()=>{if(!remoteKey)return;let alive=true;let migrated=false;const syncFavorites=async()=>{try{const r=await fetch("/api/remote?action=favorites&key="+encodeURIComponent(remoteKey),{cache:"no-store"});const d=await r.json();if(!alive||!d.ok||!Array.isArray(d.favorites))return;if(d.favorites.length){setFavorites(d.favorites);setFavoritesReady(true);migrated=true;return;}if(!migrated&&!favoritesReady){let legacy:Song[]=[];try{const saved=localStorage.getItem("playmusic-favorites");if(saved)legacy=JSON.parse(saved);}catch{}if(legacy.length){const w=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"favoritesUpdate",key:remoteKey,favorites:legacy})});const result=await w.json();if(w.ok&&result.ok&&alive){setFavorites(legacy);setFavoritesReady(true);migrated=true;return;}}migrated=true;}setFavorites([]);setFavoritesReady(true);}catch{}};syncFavorites();const timer=window.setInterval(syncFavorites,5000);return()=>{alive=false;window.clearInterval(timer)};},[remoteKey,favoritesReady]);
  useEffect(()=>{if(!remoteKey||!stationId)return;let alive=true;const claim=async()=>{try{const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"claimLeader",key:remoteKey,stationId})});const d=await r.json();if(alive)setIsLeader(Boolean(d.ok&&d.isLeader));}catch{if(alive)setIsLeader(false);}};void claim();const claimTimer=window.setInterval(claim,5000);return()=>{alive=false;window.clearInterval(claimTimer);};},[remoteKey,stationId]);
+ const autoStartAttemptedRef=useRef(false);
+ useEffect(()=>{
+  if(!remoteKey||!stationId||!isLeader||playMode!=="sync"||!favoritesReady||autoStartAttemptedRef.current)return;
+  autoStartAttemptedRef.current=true;
+  let alive=true;
+  void (async()=>{
+   try{
+    // Check shared playback first; seed only if there is no current song or queued song.
+    const response=await fetch("/api/remote?action=state&key="+encodeURIComponent(remoteKey)+"&stationId="+encodeURIComponent(stationId),{cache:"no-store"});
+    const data=await response.json();
+    if(!alive||!response.ok||!data.ok||!data.state)return;
+    const state=data.state;
+    if(state.mode==="separate"||state.current?.id||(state.queue||[]).length)return;
+    const pool=favorites.filter((song:Song)=>song?.id);
+    if(!pool.length){notify("เริ่มเล่นอัตโนมัติไม่ได้ · กรุณาเพิ่มเพลงในรายการเพลงโปรดก่อน");return;}
+    const song=pool[Math.floor(Math.random()*pool.length)];
+    const update=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{current:song,queue:state.queue||[],volume:typeof state.volume==="number"?state.volume:volume,muted:typeof state.muted==="boolean"?state.muted:remoteMuted}})});
+    const result=await update.json();
+    if(!alive||!update.ok||!result.ok)throw new Error(result.error||"เริ่มเพลงอัตโนมัติไม่สำเร็จ");
+    setCurrent(result.state?.current||song);
+    setRemoteQueue(result.state?.queue||[]);
+    notify("เปิด CM Music แล้ว · สุ่มเพลงโปรดมาเล่นอัตโนมัติ");
+   }catch(error){if(alive)notify(error instanceof Error?error.message:"เริ่มเพลงอัตโนมัติไม่สำเร็จ");}
+  })();
+  return()=>{alive=false;};
+ },[remoteKey,stationId,isLeader,playMode,favoritesReady]);
  useEffect(()=>{if(!remoteKey||!stationId||!isLeader)return;let alive=true;const publish=async()=>{const state=playerState.current;const status=!current?"ไม่ได้ใช้งาน":state===1?"ใช้งานอยู่":state===2?"หยุดเพลง":state===0?"ปิดเพลง":"ไม่ได้ใช้งาน";try{await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{playbackStatus:status,currentTime:playbackTelemetryRef.current.currentTime,duration:playbackTelemetryRef.current.duration,heartbeatAt:Date.now()}})});}catch{}};void publish();const timer=window.setInterval(()=>{if(alive)void publish();},5000);return()=>{alive=false;window.clearInterval(timer);};},[remoteKey,current?.id,isLeader,stationId]);
  useEffect(()=>{if(tab!=="ads"||adOrder.length<2||!slideshowPlaying)return;const t=window.setInterval(()=>setAdIndex(i=>{if(i>=adOrder.length-1){setAdOrder(order=>shuffleIds(order,order[i]));return 0;}return i+1;}),7000);return()=>window.clearInterval(t)},[tab,adOrder.length,slideshowPlaying]);
  useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[]);
