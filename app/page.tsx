@@ -203,11 +203,11 @@ export default function Home(){
        try{recognition.stop();}catch{}finishVoiceReply("ลดเสียงลง "+amount+" เปอร์เซ็นต์แล้วค่ะ ตอนนี้เสียงอยู่ที่ "+next+" เปอร์เซ็นต์ค่ะ");continue;
       }
       if(voiceModeRef.current==="wake"){
-       if(commandText.includes("ขอเพลงด้วยเสียง")){
+       if(commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
-        notify("เปิดโหมดค้นหาเพลงด้วยเสียงแล้ว");
+        notify("ดีเจซีเอ็มพร้อมรับคำขอเพลงแล้ว");
         try{recognition.stop();}catch{}
-        finishVoiceReply("ระบบค้นหาเพลงด้วยเสียงพร้อมใช้งานแล้วค่ะ พูดชื่อเพลงที่ต้องการได้เลยค่ะ");
+        finishVoiceReply("ดีเจซีเอ็มพร้อมแล้วค่ะ บอกชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
       }else{
        if(pendingVolumeActionRef.current){
