@@ -80,7 +80,8 @@ function collectVideos(root: unknown): VideoResult[] {
           id,
           title: textOf(video.title) || "YouTube video",
           channel: textOf(video.ownerText) || textOf(video.shortBylineText) || "YouTube",
-          thumbnail: thumbnails[thumbnails.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,\n          durationSeconds: parseDuration(video.lengthText),
+          thumbnail: thumbnails[thumbnails.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          durationSeconds: parseDuration(video.lengthText),
         });
       }
     }
