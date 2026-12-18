@@ -181,6 +181,25 @@ export default function Home(){
      const wakeAlternative=alternatives.find((candidate:string)=>{const value=candidate.replace(/[\s\u200b]/g,"").replace(/[.,!?】【。]/g,"");return ((value.includes("ดีเจซีเอ็ม")||value.includes("ดีเจ")&&value.includes("ซีเอ็ม"))&&(value.includes("ช่วย")||value.includes("คุย")));});
      const heard=(voiceModeRef.current==="wake"?(wakeAlternative||alternatives[0]):alternatives[0])||"";if(!heard)continue;
      const normalized=heard.replace(/[\s\u200b]/g,"").replace(/[.,!?】【。]/g,"");
+      // In standby mode, ignore every utterance except the explicit wake phrase.
+      // No ambient speech or ordinary command is allowed to reach the assistant.
+      if(!assistantChatRef.current){
+       const wakeRequested=(normalized.includes("ดีเจซีเอ็ม")||normalized.includes("ดีเจ")&&normalized.includes("ซีเอ็ม"))&&normalized.includes("ช่วย")&&normalized.includes("ด้วย");
+       if(!wakeRequested)continue;
+       assistantChatRef.current=true;assistantHistoryRef.current=[];
+       if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);
+       setAssistantTestOpen(true);setAssistantVoiceHeard("");setAssistantTestInput("");
+       setAssistantTestReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");setAssistantTestError("");setAssistantTestBusy(false);
+       setVoiceAssistantOpen(false);setVoiceTranscript("");voiceModeRef.current="wake";setVoiceMode("wake");
+       try{recognition.stop();}catch{}
+       finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");
+       assistantIdleRef.current=window.setTimeout(()=>{
+        assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");
+        setVoiceAssistantOpen(false);setVoiceTranscript("");
+        finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ หากต้องการคุยอีกครั้ง เรียกดีเจซีเอ็มช่วยด้วยได้เลยค่ะ");
+       },30000);
+       return;
+      }
       const addressed=normalized.replace(/^(สวัสดี)?ดีเจซีเอ็ม/,"").replace(/^ซีเอ็ม/,"");
       const commandText=addressed||normalized;
       if(normalized.includes("ทำลายตัวเอง")){
@@ -483,7 +502,8 @@ export default function Home(){
  async function imagePayload(file:File){const bitmap=await createImageBitmap(file);const scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("ไม่สามารถประมวลผลรูปภาพได้");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();let quality=.84;let blob:Blob|null=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));while(blob&&blob.size>2.8*1024*1024&&quality>.48){quality-=.08;blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality))}if(!blob)throw new Error("แปลงรูปภาพไม่สำเร็จ");if(blob.size>3.0*1024*1024)throw new Error("รูปมีขนาดใหญ่เกินไป แม้ลดขนาดแล้ว");const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});return {base64,name:file.name.replace(/\\.[^.]+$/,"")+".jpg",mimeType:"image/jpeg"}}
  async function upload(e:React.ChangeEvent<HTMLInputElement>){const files=Array.from(e.target.files||[]);if(!files.length)return;setUploading(true);try{for(const file of files){if(!file.type.startsWith("image/"))throw new Error("รองรับเฉพาะไฟล์รูปภาพ");const payload=await imagePayload(file);const r=await fetch("/api/ads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"upload",...payload})});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.error||"อัปโหลดไม่สำเร็จ ("+r.status+")");if(d.warning)notify(d.warning)}notify("อัปโหลดไฟล์เรียบร้อย");await loadAds()}catch(e){notify(e instanceof Error?e.message:"อัปโหลดไม่สำเร็จ")}finally{setUploading(false);e.target.value=""}}
  async function activateAssistantChatVoice(){
-  assistantChatRef.current=true;
+  // The mic button only enables wake-word listening; it must never bypass the wake phrase.
+  assistantChatRef.current=false;assistantHistoryRef.current=[];
   voiceAutoEnabledRef.current=true;
   voiceModeRef.current="wake";setVoiceMode("wake");
   setAssistantTestOpen(true);setAssistantTestError("");
@@ -495,9 +515,10 @@ export default function Home(){
    stream.getTracks().forEach(track=>track.stop());
    voiceSpeakingRef.current=false;
    startAlwaysOnVoice();
-   notify("ดีเจซีเอ็มกำลังรอฟังคำถามของคุณ พูดได้เลยค่ะ");
+   notify("ไมโครโฟนพร้อมแล้วค่ะ เรียก “ดีเจซีเอ็ม ช่วยด้วย” ก่อนสั่งงานนะคะ");
   }catch(error){
    assistantChatRef.current=false;
+   voiceAutoEnabledRef.current=false;
    setAssistantTestError(error instanceof Error?error.message:"เปิดไมโครโฟนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ไมโครโฟน");
   }
  }
@@ -505,6 +526,11 @@ export default function Home(){
   e?.preventDefault();
   const message=assistantTestInput.trim();
   if(!message||assistantTestBusy)return;
+  if(!assistantChatRef.current){
+   setAssistantTestError("กรุณาเรียก “ดีเจซีเอ็ม ช่วยด้วย” ก่อนส่งข้อความค่ะ");
+   notify("กรุณาเรียก “ดีเจซีเอ็ม ช่วยด้วย” ก่อนนะคะ");
+   return;
+  }
   setAssistantTestBusy(true);setAssistantTestError("");setAssistantTestReply("");
   try{
    const history=assistantHistoryRef.current.slice(-12);
@@ -553,15 +579,15 @@ export default function Home(){
   {voiceAssistantOpen&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050816]/45 p-6 backdrop-blur-[3px]"><div className="relative flex w-full max-w-md flex-col items-center rounded-[2rem] border border-white/10 bg-[#0d1428]/95 px-7 py-10 text-center shadow-2xl shadow-indigo-950/50"><div className="relative mb-8 grid h-44 w-44 place-items-center"><div className={"absolute inset-0 rounded-full bg-indigo-500/20 blur-2xl "+(voiceAssistantStage==="listening"?"animate-pulse":"")}/><div className={"absolute inset-2 rounded-full border border-cyan-200/30 "+(voiceAssistantStage==="processing"?"animate-spin":"animate-pulse")}/><div className={"absolute inset-5 rounded-full border border-indigo-300/40 "+(voiceAssistantStage==="speaking"?"animate-ping":"animate-pulse")}/><div className="relative grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cyan-300 via-indigo-500 to-violet-700 shadow-[0_0_55px_rgba(99,102,241,.55)]"><div className="h-16 w-16 rounded-full bg-white/20 blur-xl"/><div className="absolute flex items-center gap-1.5">{[0,1,2,3,4].map((n)=><span key={n} className={"w-1.5 rounded-full bg-white/90 "+(voiceAssistantStage==="listening"?"animate-pulse":"animate-bounce")} style={{height:voiceAssistantStage==="processing"?`${12+(n%2)*8}px`:`${10+Math.abs(2-n)*8}px`,animationDelay:`${n*100}ms`}}/>)}</div></div></div><div className="text-[10px] font-bold tracking-[.32em] text-cyan-200/80">CM MUSIC · VOICE ASSISTANT</div><h2 className="mt-3 text-2xl font-bold text-white">{voiceAssistantStage==="processing"?"กำลังค้นหาเพลง":voiceAssistantStage==="speaking"?"กำลังตอบกลับ":"กำลังฟังคุณอยู่ค่ะ"}</h2><p className="mt-3 min-h-12 text-sm leading-6 text-slate-300">{voiceTranscript||"พูดชื่อเพลงหรือศิลปินที่ต้องการได้เลยค่ะ"}</p><div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"/>{voiceAssistantStage==="listening"?"ไมโครโฟนพร้อมรับเสียง":voiceAssistantStage==="processing"?"กำลังประมวลผลคำขอ":"กำลังพูดตอบกลับ"}</div></div></div>}
   <div className="fixed bottom-5 left-5 z-[85] w-[min(360px,calc(100vw-2.5rem))]">
    {assistantTestOpen?<section className="overflow-hidden rounded-2xl border border-cyan-300/25 bg-[#0d1428]/95 shadow-2xl shadow-black/50 backdrop-blur-xl">
-    <div className="flex items-center justify-between border-b border-white/10 bg-cyan-500/10 px-4 py-3"><div><div className="text-sm font-bold text-cyan-100">ดีเจซีเอ็ม · AI Assistant</div><div className="text-[10px] text-slate-400">ถามได้ทั้งพิมพ์ข้อความและพูดผ่านไมโครโฟน</div></div><button type="button" onClick={()=>setAssistantTestOpen(false)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10" aria-label="ย่อกล่องทดสอบ">−</button></div>
+    <div className="flex items-center justify-between border-b border-white/10 bg-cyan-500/10 px-4 py-3"><div><div className="text-sm font-bold text-cyan-100">ดีเจซีเอ็ม · AI Assistant</div><div className="text-[10px] text-slate-400">รอคำปลุกก่อนรับคำสั่ง · “ดีเจซีเอ็ม ช่วยด้วย”</div></div><button type="button" onClick={()=>setAssistantTestOpen(false)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10" aria-label="ย่อกล่องทดสอบ">−</button></div>
     <div className="max-h-56 space-y-2 overflow-y-auto p-3">
-     {!assistantVoiceHeard&&!assistantTestReply&&!assistantTestError&&!assistantTestBusy&&<p className="text-xs leading-5 text-slate-400">เรียก “ดีเจซีเอ็ม ช่วยด้วย” แล้วพูดคำถามได้เลย หรือพิมพ์ข้อความด้านล่างก็ได้ค่ะ</p>}
+     {!assistantVoiceHeard&&!assistantTestReply&&!assistantTestError&&!assistantTestBusy&&<p className="text-xs leading-5 text-slate-400">ไมค์จะรอฟังเฉพาะคำปลุก เรียก “ดีเจซีเอ็ม ช่วยด้วย” ก่อนพูดหรือพิมพ์คำสั่งค่ะ</p>}
      {assistantVoiceHeard&&<div className="rounded-xl border border-sky-300/15 bg-sky-500/10 p-3"><div className="mb-1 text-[10px] font-bold text-sky-200">คุณพูดว่า</div><p className="whitespace-pre-wrap text-sm leading-6 text-slate-100">{assistantVoiceHeard}</p></div>}
      {assistantTestBusy&&<p className="text-xs text-cyan-200">กำลังส่งคำถามไปให้ AI คิดคำตอบ…</p>}
      {assistantTestReply&&<div className="rounded-xl border border-emerald-300/15 bg-emerald-500/10 p-3"><div className="mb-1 text-[10px] font-bold text-emerald-200">คำตอบจาก AI</div><p className="whitespace-pre-wrap text-sm leading-6 text-slate-100">{assistantTestReply}</p></div>}
      {assistantTestError&&<div className="rounded-xl border border-red-300/20 bg-red-500/10 p-3"><div className="mb-1 text-[10px] font-bold text-red-200">ส่งคำถามไม่สำเร็จ</div><p className="text-xs leading-5 text-red-100">{assistantTestError}</p></div>}
     </div>
-    <form onSubmit={sendAssistantTest} className="flex gap-2 border-t border-white/10 p-3"><input value={assistantTestInput} onChange={e=>setAssistantTestInput(e.target.value)} placeholder="พิมพ์ข้อความถึงดีเจซีเอ็ม..." aria-label="ข้อความถึงดีเจซีเอ็ม" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-xs text-white outline-none focus:border-cyan-300/50"/><button type="button" onClick={activateAssistantChatVoice} disabled={assistantTestBusy} className="rounded-xl border border-cyan-300/30 bg-cyan-500/10 px-3 py-2.5 text-base text-cyan-100 disabled:opacity-40" aria-label="พูดถามดีเจซีเอ็ม" title="กดเพื่อพูดถามดีเจซีเอ็ม">🎙️</button><button type="submit" disabled={assistantTestBusy||!assistantTestInput.trim()} className="rounded-xl bg-cyan-500 px-3 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{assistantTestBusy?"รอ...":"ส่ง"}</button></form>
+    <form onSubmit={sendAssistantTest} className="flex gap-2 border-t border-white/10 p-3"><input value={assistantTestInput} onChange={e=>setAssistantTestInput(e.target.value)} placeholder="พิมพ์ข้อความถึงดีเจซีเอ็ม..." aria-label="ข้อความถึงดีเจซีเอ็ม" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-xs text-white outline-none focus:border-cyan-300/50"/><button type="button" onClick={activateAssistantChatVoice} disabled={assistantTestBusy} className="rounded-xl border border-cyan-300/30 bg-cyan-500/10 px-3 py-2.5 text-base text-cyan-100 disabled:opacity-40" aria-label="พูดถามดีเจซีเอ็ม" title="เปิดไมค์เพื่อรอคำปลุกดีเจซีเอ็ม">🎙️</button><button type="submit" disabled={assistantTestBusy||!assistantTestInput.trim()} className="rounded-xl bg-cyan-500 px-3 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{assistantTestBusy?"รอ...":"ส่ง"}</button></form>
    </section>:<button type="button" onClick={()=>setAssistantTestOpen(true)} className="rounded-full border border-cyan-300/30 bg-[#0d1428]/95 px-4 py-3 text-xs font-bold text-cyan-100 shadow-xl">ดีเจซีเอ็ม · AI Assistant</button>}
   </div>
   {toast&&<div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-indigo-300/20 bg-[#171d31] px-5 py-4 text-sm shadow-2xl">{toast}</div>}
