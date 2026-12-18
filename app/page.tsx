@@ -212,7 +212,7 @@ export default function Home(){
          const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:heard,history}),cache:"no-store"});
          const data=await response.json();if(!response.ok)throw new Error(data.error||"Gemini ตอบกลับไม่สำเร็จ");
          const answer=String(data.reply||"ขออภัยค่ะ ยังคิดคำตอบไม่ออก").trim();
-         assistantHistoryRef.current=[...history,{role:"user",parts:[{text:heard}]},{role:"model",parts:[{text:answer}]}].slice(-12);
+         assistantHistoryRef.current=[...history,{role:"user" as const,parts:[{text:heard}]},{role:"model" as const,parts:[{text:answer}]}].slice(-12);
          finishVoiceReply(answer);
          if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);
          assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);setVoiceTranscript("");finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ หากต้องการคุยอีกครั้ง เรียกดีเจซีเอ็มช่วยด้วยได้เลยค่ะ");},30000);
