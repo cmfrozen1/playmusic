@@ -176,7 +176,8 @@ export default function Home(){
        voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(true);setVoiceTranscript("");setVoiceAssistantStage("speaking");try{recognition.stop();}catch{}
        finishVoiceReply("สวัสดีค่ะ ยินดีให้บริการค่ะ เรียกดีเจซีเอ็มแล้วสั่งงานได้เลยค่ะ");continue;
       }
-      if(commandText.includes("ยกเลิก")||commandText.includes("ปิดหน้าต่าง")||commandText.includes("ปิดหน้าจอ")){\n       assistantChatRef.current=false;assistantHistoryRef.current=[];if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);
+      if(commandText.includes("ยกเลิก")||commandText.includes("ปิดหน้าต่าง")||commandText.includes("ปิดหน้าจอ")){
+       assistantChatRef.current=false;assistantHistoryRef.current=[];if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);
        pendingVolumeActionRef.current=null;voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);setVoiceTranscript("");voiceSpeakingRef.current=false;
        try{recognition.stop();}catch{}scheduleVoiceRestart(300);continue;
       }
