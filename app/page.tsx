@@ -243,7 +243,7 @@ export default function Home(){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("ดีเจซีเอ็มพร้อมรับคำขอเพลงแล้ว");
         try{recognition.stop();}catch{}
-        if(wakeRequested){assistantChatRef.current=true;assistantHistoryRef.current=[];setAssistantTestOpen(true);setAssistantVoiceHeard("");setAssistantTestInput("");setAssistantTestReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");setAssistantTestError("");setAssistantTestBusy(false);setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}
+        if(wakeRequested){assistantChatRef.current=true;voiceModeRef.current="wake";setVoiceMode("wake");assistantHistoryRef.current=[];setAssistantTestOpen(true);setAssistantVoiceHeard("");setAssistantTestInput("");setAssistantTestReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");setAssistantTestError("");setAssistantTestBusy(false);setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}
         else finishVoiceReply("ดีเจซีเอ็มพร้อมแล้วค่ะ บอกชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
       }else{
@@ -482,6 +482,25 @@ export default function Home(){
  async function deleteAd(ad:Ad){setDeleting(true);try{const r=await fetch("/api/ads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"delete",id:ad.id})});const d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"ลบภาพไม่สำเร็จ");setAds(list=>list.filter(x=>x.id!==ad.id));setAdOrder(order=>order.filter(id=>id!==ad.id));setAdIndex(i=>Math.max(0,Math.min(i,adOrder.length-2)));setDeleteTarget(null);notify("ลบภาพออกจาก Google Drive แล้ว")}catch(e){notify(e instanceof Error?e.message:"ลบภาพไม่สำเร็จ")}finally{setDeleting(false)}}
  async function imagePayload(file:File){const bitmap=await createImageBitmap(file);const scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("ไม่สามารถประมวลผลรูปภาพได้");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();let quality=.84;let blob:Blob|null=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));while(blob&&blob.size>2.8*1024*1024&&quality>.48){quality-=.08;blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality))}if(!blob)throw new Error("แปลงรูปภาพไม่สำเร็จ");if(blob.size>3.0*1024*1024)throw new Error("รูปมีขนาดใหญ่เกินไป แม้ลดขนาดแล้ว");const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});return {base64,name:file.name.replace(/\\.[^.]+$/,"")+".jpg",mimeType:"image/jpeg"}}
  async function upload(e:React.ChangeEvent<HTMLInputElement>){const files=Array.from(e.target.files||[]);if(!files.length)return;setUploading(true);try{for(const file of files){if(!file.type.startsWith("image/"))throw new Error("รองรับเฉพาะไฟล์รูปภาพ");const payload=await imagePayload(file);const r=await fetch("/api/ads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"upload",...payload})});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.error||"อัปโหลดไม่สำเร็จ ("+r.status+")");if(d.warning)notify(d.warning)}notify("อัปโหลดไฟล์เรียบร้อย");await loadAds()}catch(e){notify(e instanceof Error?e.message:"อัปโหลดไม่สำเร็จ")}finally{setUploading(false);e.target.value=""}}
+ async function activateAssistantChatVoice(){
+  assistantChatRef.current=true;
+  voiceAutoEnabledRef.current=true;
+  voiceModeRef.current="wake";setVoiceMode("wake");
+  setAssistantTestOpen(true);setAssistantTestError("");
+  try{
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error("เบราว์เซอร์ไม่รองรับไมโครโฟน กรุณาใช้ Chrome หรือ Edge");
+   try{recognitionRef.current?.stop();}catch{}
+   recognitionRef.current=null;
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   stream.getTracks().forEach(track=>track.stop());
+   voiceSpeakingRef.current=false;
+   startAlwaysOnVoice();
+   notify("ดีเจซีเอ็มกำลังรอฟังคำถามของคุณ พูดได้เลยค่ะ");
+  }catch(error){
+   assistantChatRef.current=false;
+   setAssistantTestError(error instanceof Error?error.message:"เปิดไมโครโฟนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ไมโครโฟน");
+  }
+ }
  async function sendAssistantTest(e?:React.FormEvent<HTMLFormElement>){
   e?.preventDefault();
   const message=assistantTestInput.trim();
@@ -536,7 +555,7 @@ export default function Home(){
      {assistantTestReply&&<div className="rounded-xl border border-emerald-300/15 bg-emerald-500/10 p-3"><div className="mb-1 text-[10px] font-bold text-emerald-200">คำตอบจาก AI</div><p className="whitespace-pre-wrap text-sm leading-6 text-slate-100">{assistantTestReply}</p></div>}
      {assistantTestError&&<div className="rounded-xl border border-red-300/20 bg-red-500/10 p-3"><div className="mb-1 text-[10px] font-bold text-red-200">ส่งคำถามไม่สำเร็จ</div><p className="text-xs leading-5 text-red-100">{assistantTestError}</p></div>}
     </div>
-    <form onSubmit={sendAssistantTest} className="flex gap-2 border-t border-white/10 p-3"><input value={assistantTestInput} onChange={e=>setAssistantTestInput(e.target.value)} placeholder="พิมพ์ข้อความถึงดีเจซีเอ็ม..." aria-label="ข้อความถึงดีเจซีเอ็ม" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-xs text-white outline-none focus:border-cyan-300/50"/><button type="submit" disabled={assistantTestBusy||!assistantTestInput.trim()} className="rounded-xl bg-cyan-500 px-3 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{assistantTestBusy?"รอ...":"ส่ง"}</button></form>
+    <form onSubmit={sendAssistantTest} className="flex gap-2 border-t border-white/10 p-3"><input value={assistantTestInput} onChange={e=>setAssistantTestInput(e.target.value)} placeholder="พิมพ์ข้อความถึงดีเจซีเอ็ม..." aria-label="ข้อความถึงดีเจซีเอ็ม" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-xs text-white outline-none focus:border-cyan-300/50"/><button type="button" onClick={activateAssistantChatVoice} disabled={assistantTestBusy} className="rounded-xl border border-cyan-300/30 bg-cyan-500/10 px-3 py-2.5 text-base text-cyan-100 disabled:opacity-40" aria-label="พูดถามดีเจซีเอ็ม" title="กดเพื่อพูดถามดีเจซีเอ็ม">🎙️</button><button type="submit" disabled={assistantTestBusy||!assistantTestInput.trim()} className="rounded-xl bg-cyan-500 px-3 py-2.5 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{assistantTestBusy?"รอ...":"ส่ง"}</button></form>
    </section>:<button type="button" onClick={()=>setAssistantTestOpen(true)} className="rounded-full border border-cyan-300/30 bg-[#0d1428]/95 px-4 py-3 text-xs font-bold text-cyan-100 shadow-xl">ดีเจซีเอ็ม · AI Assistant</button>}
   </div>
   {toast&&<div className="fixed bottom-6 right-6 z-[80] rounded-2xl border border-indigo-300/20 bg-[#171d31] px-5 py-4 text-sm shadow-2xl">{toast}</div>}
