@@ -538,7 +538,7 @@ export default function Home(){
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.success||typeof data.reply!=="string")throw new Error((data.error||"Gemini ไม่สามารถตอบกลับได้")+(data.requestId?" · รหัส "+data.requestId:"")+" · HTTP "+response.status);
    const answer=String(data.reply).trim();
-   assistantHistoryRef.current=[...history,{role:"user",parts:[{text:message}]},{role:"model",parts:[{text:answer}]}].slice(-12);
+   assistantHistoryRef.current=[...history,{role:"user" as const,parts:[{text:message}]},{role:"model" as const,parts:[{text:answer}]}].slice(-12);
    setAssistantTestReply(answer);setAssistantTestInput("");setAssistantVoiceHeard(message);
    // Stop recognition while the main station speaks, then resume it for the next turn.
    if(assistantChatRef.current){try{recognitionRef.current?.stop();}catch{}}
