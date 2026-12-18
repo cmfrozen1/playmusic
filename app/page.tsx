@@ -533,7 +533,7 @@ export default function Home(){
   }
   setAssistantTestBusy(true);setAssistantTestError("");setAssistantTestReply("");
   try{
-   const history=assistantHistoryRef.current.slice(-12);
+   const history: Array<{role:"user"|"model";parts:Array<{text:string}>}>=assistantHistoryRef.current.slice(-12);
    const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history}),cache:"no-store",signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.success||typeof data.reply!=="string")throw new Error((data.error||"Gemini ไม่สามารถตอบกลับได้")+(data.requestId?" · รหัส "+data.requestId:"")+" · HTTP "+response.status);
