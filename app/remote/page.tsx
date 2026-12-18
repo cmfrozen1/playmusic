@@ -10,6 +10,8 @@ export default function Remote(){
  const [current,setCurrent]=useState<Song|null>(null);
  const [query,setQuery]=useState("");
  const [results,setResults]=useState<Song[]>([]);
+ const [searchBusy,setSearchBusy]=useState(false);
+ const searchRequestRef=useRef(0);
  const [favorites,setFavorites]=useState<Song[]>([]);
  const [favoritesBusy,setFavoritesBusy]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -114,17 +116,33 @@ export default function Remote(){
   if(!queue.length)return;
   if(window.confirm("ยืนยันล้างคิวเพลงทั้งหมดหรือไม่?"))void save(current,[],"ล้างคิวเพลงเรียบร้อยแล้ว","ล้างคิวเพลงทั้งหมดเรียบร้อยแล้วค่ะ");
  }
- async function search(){
-  if(!query.trim())return;
-  setBusy(true);
+ const search=useCallback(async(term:string)=>{
+  const requestId=++searchRequestRef.current;
+  setSearchBusy(true);
   try{
-   const r=await fetch("/api/youtube?q="+encodeURIComponent(query));
+   const r=await fetch("/api/youtube?q="+encodeURIComponent(term),{cache:"no-store"});
    const d=await r.json();
    if(!r.ok)throw new Error(d.error||"ค้นหาไม่สำเร็จ");
-   setResults(d.items||[]);if(d.items?.length){void save(current,queue,"ค้นหาเสร็จแล้ว · พบ "+d.items.length+" เพลง","ค้นหาเสร็จแล้ว พบเพลง "+d.items.length+" รายการค่ะ");}else{void save(current,queue,"ไม่พบเพลงที่ค้นหา","ไม่พบเพลงที่ค้นหาค่ะ");}
-  }catch(e){const error=e instanceof Error?e.message:"ค้นหาไม่สำเร็จ";void save(current,queue,error,"ขออภัยค่ะ ค้นหาเพลงไม่สำเร็จ");}
-  finally{setBusy(false);}
- }
+   if(requestId!==searchRequestRef.current)return;
+   setResults(d.items||[]);
+   setMessage(d.items?.length?"พบเพลง "+d.items.length+" รายการ":"ไม่พบเพลงที่ค้นหา");
+  }catch(e){
+   if(requestId===searchRequestRef.current){setResults([]);setMessage(e instanceof Error?e.message:"ค้นหาไม่สำเร็จ");}
+  }finally{
+   if(requestId===searchRequestRef.current)setSearchBusy(false);
+  }
+ },[]);
+ useEffect(()=>{
+  const term=query.trim();
+  if(Array.from(term).length<2){
+   searchRequestRef.current+=1;
+   setResults([]);
+   setSearchBusy(false);
+   return;
+  }
+  const timer=window.setTimeout(()=>{void search(term);},350);
+  return()=>{window.clearTimeout(timer);searchRequestRef.current+=1;};
+ },[query,search]);
  return <main className="min-h-screen bg-[#070b16] text-white">
   <div className="pointer-events-none fixed inset-0 overflow-hidden"><div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/20 blur-[120px]"/><div className="absolute right-0 top-1/3 h-96 w-96 rounded-full bg-fuchsia-600/10 blur-[120px]"/></div>
   <div className="relative mx-auto max-w-2xl px-4 py-6 sm:px-7 sm:py-9">
@@ -142,10 +160,10 @@ export default function Remote(){
     <p className="mt-2 text-[11px] text-slate-400">{message}</p>
    </section>
    <section className="mb-5 rounded-3xl border border-white/10 bg-white/[.045] p-4 sm:p-5">
-    <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">ค้นหาเพลง</h2><p className="mt-1 text-[11px] text-slate-500">ค้นหาจาก YouTube แล้วส่งไปยังเครื่องหลัก</p></div><span className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-[10px] font-bold text-red-300">▶ YOUTUBE</span></div>
-    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void search();}}>
+    <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">ค้นหาเพลง</h2><p className="mt-1 text-[11px] text-slate-500">พิมพ์อย่างน้อย 2 ตัวอักษร ระบบค้นหาให้อัตโนมัติ</p></div><span className="rounded-lg bg-red-500/10 px-2.5 py-1.5 text-[10px] font-bold text-red-300">▶ YOUTUBE</span></div>
+    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();if(Array.from(query.trim()).length>=2)void search(query.trim());}}>
      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ชื่อเพลง / ศิลปิน..." className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#090e1c] px-4 py-3 text-sm outline-none transition focus:border-indigo-400"/>
-     <button disabled={busy||!query.trim()} className="rounded-xl bg-indigo-500 px-4 text-sm font-bold transition hover:bg-indigo-400 disabled:opacity-40">{busy?"...":"ค้นหา"}</button>
+     <button disabled={busy||searchBusy||Array.from(query.trim()).length<2} className="rounded-xl bg-indigo-500 px-4 text-sm font-bold transition hover:bg-indigo-400 disabled:opacity-40">{searchBusy?"กำลังค้นหา...":"ค้นหา"}</button>
     </form>
     {results.length>0&&<div className="mt-4 space-y-2">{results.map(song=><article key={song.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/20 p-2.5">
      <img src={song.thumbnail} alt="" className="h-12 w-[76px] rounded-lg object-cover"/>
