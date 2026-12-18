@@ -208,7 +208,7 @@ export default function Home(){
        try{recognition.stop();}catch{}
        void (async()=>{
         try{
-         const history=assistantHistoryRef.current.slice(-12);
+         const history: Array<{role:"user"|"model";parts:Array<{text:string}>}>=assistantHistoryRef.current.slice(-12);
          const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:heard,history}),cache:"no-store"});
          const data=await response.json();if(!response.ok)throw new Error(data.error||"Gemini ตอบกลับไม่สำเร็จ");
          const answer=String(data.reply||"ขออภัยค่ะ ยังคิดคำตอบไม่ออก").trim();
