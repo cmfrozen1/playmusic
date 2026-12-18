@@ -164,10 +164,16 @@ export default function Home(){
   try{
    const recognition=new SpeechRecognition();
    recognition.lang="th-TH";recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=3;
-   recognition.onstart=()=>setVoiceListening(true);
+   recognition.onstart=()=>{setVoiceListening(true);notify("ไมโครโฟนกำลังฟังคำปลุกอยู่ค่ะ");};
    recognition.onresult=(event:any)=>{
     const interim=Array.from(event.results as any).filter((r:any)=>!r.isFinal).map((r:any)=>String(r[0]?.transcript||"")).join(" ").trim();
-    if(interim)setVoiceTranscript(interim);
+    if(interim){
+     setVoiceTranscript(interim);
+     const partial=interim.replace(/[\\s\\u200b]/g,"").replace(/[.,!?】【。]/g,"");
+     if(voiceModeRef.current==="wake"&&partial.includes("ดีเจซีเอ็มช่วย")){
+      setVoiceAssistantOpen(true);setVoiceAssistantStage("listening");
+     }
+    }
     for(let i=event.resultIndex||0;i<event.results.length;i++){
      const result=event.results[i];if(!result.isFinal)continue;
      const heard=String(result[0]?.transcript||"").trim();if(!heard)continue;
@@ -217,7 +223,7 @@ export default function Home(){
        void (async()=>{
         try{
          const history: Array<{role:"user"|"model";parts:Array<{text:string}>}>=assistantHistoryRef.current.slice(-12);
-         const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:heard,history}),cache:"no-store"});
+         const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:heard,history}),cache:"no-store",signal:AbortSignal.timeout(30000)});
          const data=await response.json();if(!response.ok)throw new Error(data.error||"Gemini ตอบกลับไม่สำเร็จ");
          const answer=String(data.reply||"ขออภัยค่ะ ยังคิดคำตอบไม่ออก").trim();
          assistantHistoryRef.current=[...history,{role:"user" as const,parts:[{text:heard}]},{role:"model" as const,parts:[{text:answer}]}].slice(-12);
@@ -229,11 +235,12 @@ export default function Home(){
        continue;
       }
       if(voiceModeRef.current==="wake"){
-       if(normalized.includes("ดีเจซีเอ็มช่วยด้วย")||normalized.includes("ดีเจซีเอ็มช่วย")||commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")||commandText.includes("ขอเพลงด้วยเสียง")){
+       const wakeRequested=(normalized.includes("ดีเจซีเอ็ม")&&(normalized.includes("ช่วย")||normalized.includes("คุย")))||(normalized.includes("ดีเจ")&&normalized.includes("ซีเอ็ม")&&normalized.includes("ช่วย"));
+       if(wakeRequested||commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")||commandText.includes("ขอเพลงด้วยเสียง")){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("ดีเจซีเอ็มพร้อมรับคำขอเพลงแล้ว");
         try{recognition.stop();}catch{}
-        if(normalized.includes("ดีเจซีเอ็มช่วยด้วย")||normalized.includes("ดีเจซีเอ็มช่วย")){assistantChatRef.current=true;assistantHistoryRef.current=[];finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}
+        if(wakeRequested){assistantChatRef.current=true;assistantHistoryRef.current=[];finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}
         else finishVoiceReply("ดีเจซีเอ็มพร้อมแล้วค่ะ บอกชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
       }else{
@@ -285,6 +292,8 @@ export default function Home(){
     setVoiceListening(false);recognitionRef.current=null;
     if(event.error==="not-allowed"||event.error==="service-not-allowed"){voiceAutoEnabledRef.current=false;notify("กรุณาอนุญาตไมโครโฟนให้ CM Music ในเบราว์เซอร์ แล้วรีเฟรชหน้าเว็บ");}
     else if(event.error==="audio-capture"){notify("ไม่พบไมโครโฟน กรุณาตรวจสอบการเชื่อมต่อ");}
+    else if(event.error==="network"){notify("ระบบรู้จำเสียงเชื่อมต่อเครือข่ายไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต");}
+    else if(event.error!=="no-speech"&&event.error!=="aborted"){notify("ระบบฟังเสียงขัดข้อง: "+event.error);}
    };
    recognition.onend=()=>{
     setVoiceListening(false);recognitionRef.current=null;
@@ -294,7 +303,7 @@ export default function Home(){
     }
    };
    recognitionRef.current=recognition;recognition.start();
-  }catch{recognitionRef.current=null;setVoiceListening(false);if(voiceAutoEnabledRef.current)voiceRestartTimerRef.current=window.setTimeout(()=>startAlwaysOnVoice(),1500);}
+  }catch(error){recognitionRef.current=null;setVoiceListening(false);if(voiceAutoEnabledRef.current){notify("เริ่มฟังเสียงไม่สำเร็จ กรุณากดเปิดไมค์อีกครั้ง");voiceRestartTimerRef.current=window.setTimeout(()=>startAlwaysOnVoice(),1500);}}
  }
  useEffect(()=>{
   // Do not start SpeechRecognition automatically: Chrome requires a user gesture
