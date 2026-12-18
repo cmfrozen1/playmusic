@@ -169,7 +169,7 @@ export default function Home(){
     const interim=Array.from(event.results as any).filter((r:any)=>!r.isFinal).map((r:any)=>String(r[0]?.transcript||"")).join(" ").trim();
     if(interim){
      setVoiceTranscript(interim);
-     const partial=interim.replace(/[\\s\\u200b]/g,"").replace(/[.,!?】【。]/g,"");
+     const partial=interim.replace(/[\s\u200b]/g,"").replace(/[.,!?】【。]/g,"");
      if(voiceModeRef.current==="wake"&&partial.includes("ดีเจซีเอ็มช่วย")){
       setVoiceAssistantOpen(true);setVoiceAssistantStage("listening");
      }
@@ -306,11 +306,29 @@ export default function Home(){
   }catch(error){recognitionRef.current=null;setVoiceListening(false);if(voiceAutoEnabledRef.current){notify("เริ่มฟังเสียงไม่สำเร็จ กรุณากดเปิดไมค์อีกครั้ง");voiceRestartTimerRef.current=window.setTimeout(()=>startAlwaysOnVoice(),1500);}}
  }
  useEffect(()=>{
-  // Do not start SpeechRecognition automatically: Chrome requires a user gesture
-  // to grant microphone access reliably. The explicit microphone button starts it.
-  voiceAutoEnabledRef.current=false;
-  setVoiceListening(false);
-  return()=>{voiceAutoEnabledRef.current=false;if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);try{recognitionRef.current?.stop();}catch{}recognitionRef.current=null;};
+  let alive=true;
+  // Request microphone permission on page load. Once the site is authorized,
+  // keep wake-word listening active without requiring the user to press the mic button.
+  const enableWakeListening=async()=>{
+   try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error("เบราว์เซอร์ไม่รองรับไมโครโฟน กรุณาใช้ Chrome หรือ Edge");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    stream.getTracks().forEach(track=>track.stop());
+    if(!alive)return;
+    voiceAutoEnabledRef.current=true;
+    startAlwaysOnVoice();
+   }catch(error){
+    if(!alive)return;
+    voiceAutoEnabledRef.current=false;
+    setVoiceListening(false);
+    const message=error instanceof Error&&(/NotAllowedError|Permission denied/i.test(error.name+" "+error.message))
+     ?"CM Music ยังไม่ได้รับอนุญาตใช้ไมโครโฟน กรุณาอนุญาตไมโครโฟนใน Chrome แล้วรีเฟรชหน้าเว็บ"
+     :(error instanceof Error?error.message:"เริ่มไมโครโฟนอัตโนมัติไม่สำเร็จ");
+    notify(message);
+   }
+  };
+  void enableWakeListening();
+  return()=>{alive=false;voiceAutoEnabledRef.current=false;if(voiceRestartTimerRef.current)window.clearTimeout(voiceRestartTimerRef.current);try{recognitionRef.current?.stop();}catch{}recognitionRef.current=null;};
  },[]);
  async function search(q=query,voiceResponse=false){
   if(!q.trim())return;
