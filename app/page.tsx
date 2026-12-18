@@ -220,11 +220,11 @@ export default function Home(){
        continue;
       }
       if(voiceModeRef.current==="wake"){
-       if(commandText.includes("ดีเจซีเอ็มช่วยด้วย")||commandText.includes("ดีเจซีเอ็มช่วย")||commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")||commandText.includes("ขอเพลงด้วยเสียง")){
+       if(normalized.includes("ดีเจซีเอ็มช่วยด้วย")||normalized.includes("ดีเจซีเอ็มช่วย")||commandText.includes("ดีเจขอเพลงหน่อย")||commandText.includes("ขอเพลงหน่อย")||commandText.includes("ขอเพลงด้วยเสียง")){
         voiceModeRef.current="command";setVoiceMode("command");setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");setVoiceTranscript("");voiceSpeakingRef.current=true;
         notify("ดีเจซีเอ็มพร้อมรับคำขอเพลงแล้ว");
         try{recognition.stop();}catch{}
-        if(commandText.includes("ดีเจซีเอ็มช่วยด้วย")||commandText.includes("ดีเจซีเอ็มช่วย")){assistantChatRef.current=true;assistantHistoryRef.current=[];finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}\n        else finishVoiceReply("ดีเจซีเอ็มพร้อมแล้วค่ะ บอกชื่อเพลงที่ต้องการได้เลยค่ะ");
+        if(normalized.includes("ดีเจซีเอ็มช่วยด้วย")||normalized.includes("ดีเจซีเอ็มช่วย")){assistantChatRef.current=true;assistantHistoryRef.current=[];finishVoiceReply("ดีเจซีเอ็มพร้อมคุยแล้วค่ะ ถามได้ทุกเรื่องเลยนะคะ");if(assistantIdleRef.current)window.clearTimeout(assistantIdleRef.current);assistantIdleRef.current=window.setTimeout(()=>{assistantChatRef.current=false;assistantHistoryRef.current=[];voiceModeRef.current="wake";setVoiceMode("wake");setVoiceAssistantOpen(false);finishVoiceReply("ดีเจซีเอ็มขอจบการสนทนาก่อนนะคะ เรียกใหม่ได้ทุกเมื่อค่ะ");},30000);}\n        else finishVoiceReply("ดีเจซีเอ็มพร้อมแล้วค่ะ บอกชื่อเพลงที่ต้องการได้เลยค่ะ");
        }
       }else{
        if(pendingVolumeActionRef.current){
