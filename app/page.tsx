@@ -507,11 +507,17 @@ export default function Home(){
   if(!message||assistantTestBusy)return;
   setAssistantTestBusy(true);setAssistantTestError("");setAssistantTestReply("");
   try{
-   const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history:[]}),cache:"no-store",signal:AbortSignal.timeout(30000)});
+   const history=assistantHistoryRef.current.slice(-12);
+   const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,history}),cache:"no-store",signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.success||typeof data.reply!=="string")throw new Error((data.error||"Gemini ไม่สามารถตอบกลับได้")+(data.requestId?" · รหัส "+data.requestId:"")+" · HTTP "+response.status);
-   setAssistantTestReply(data.reply);setAssistantTestInput("");
-  }catch(error){setAssistantTestError(error instanceof Error?error.message:"เชื่อมต่อ Gemini ไม่สำเร็จ");}
+   const answer=String(data.reply).trim();
+   assistantHistoryRef.current=[...history,{role:"user",parts:[{text:message}]},{role:"model",parts:[{text:answer}]}].slice(-12);
+   setAssistantTestReply(answer);setAssistantTestInput("");setAssistantVoiceHeard(message);
+   // Stop recognition while the main station speaks, then resume it for the next turn.
+   if(assistantChatRef.current){try{recognitionRef.current?.stop();}catch{}}
+   finishVoiceReply(answer);
+  }catch(error){const message=error instanceof Error?error.message:"เชื่อมต่อ Gemini ไม่สำเร็จ";setAssistantTestError(message);if(assistantChatRef.current)finishVoiceReply(message);}
   finally{setAssistantTestBusy(false);}
  }
  const activeAd=ads.find(ad=>ad.id===adOrder[adIndex]);
