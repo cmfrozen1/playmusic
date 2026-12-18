@@ -107,7 +107,9 @@ export default function Home(){
  const testSpeech=()=>{voiceAutoEnabledRef.current=true;try{recognitionRef.current?.stop();}catch{}voiceSpeakingRef.current=true;void speakAnnouncement("ขณะนี้ระบบพร้อมใช้งานแล้วค่ะ",true).finally(()=>scheduleVoiceRestart(900));};
  const activateVoiceAssistant=async()=>{
   voiceAutoEnabledRef.current=true;
-  // Prime browser media playback directly inside the user's click to avoid autoplay blocking later voice replies.
+  notify("กำลังขอสิทธิ์ไมโครโฟน...");
+  // Unlock media from the direct click, then explicitly reset any recognizer
+  // that may have been started automatically before the user granted permission.
   try{
    const audio=announcementAudio.current||new Audio();
    announcementAudio.current=audio;
@@ -116,17 +118,23 @@ export default function Home(){
    if(unlock)void unlock.then(()=>{audio.pause();audio.currentTime=0;}).catch(()=>{});
   }catch{}
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error("เบราว์เซอร์ไม่อนุญาตให้เข้าถึงไมโครโฟน");
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   stream.getTracks().forEach(track=>track.stop());
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error("เบราว์เซอร์ไม่รองรับการเปิดไมโครโฟน กรุณาใช้ Chrome หรือ Edge");
    try{recognitionRef.current?.stop();}catch{}
+   recognitionRef.current=null;
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   stream.getTracks().forEach(track=>track.stop());
+   // Speak the ready message and only then start a fresh recognition session.
    voiceSpeakingRef.current=true;
+   setVoiceAssistantOpen(true);setVoiceAssistantStage("speaking");
    await speakAnnouncement("ระบบเสียงและไมโครโฟนพร้อมใช้งานแล้วค่ะ",true);
    voiceSpeakingRef.current=false;
+   recognitionRef.current=null;
    startAlwaysOnVoice();
-   notify("เปิดระบบโต้ตอบด้วยเสียงแล้วค่ะ พูดว่า ขอเพลงด้วยเสียง ได้เลย");
+   notify("เปิดระบบโต้ตอบด้วยเสียงแล้วค่ะ พูดว่า ดีเจซีเอ็ม ช่วยด้วย ได้เลย");
   }catch(error){
    voiceSpeakingRef.current=false;
+   voiceAutoEnabledRef.current=false;
+   setVoiceListening(false);
    notify(error instanceof Error?error.message:"เปิดไมโครโฟนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ไมโครโฟน");
   }
  };
