@@ -423,6 +423,10 @@ export default function Home(){
  useEffect(()=>{if(!remoteKey||!stationId||!isLeader)return;let alive=true;const publish=async()=>{const state=playerState.current;const status=!current?"ไม่ได้ใช้งาน":state===1?"ใช้งานอยู่":state===2?"หยุดเพลง":state===0?"ปิดเพลง":"ไม่ได้ใช้งาน";try{await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"remoteUpdate",key:remoteKey,stationId,state:{playbackStatus:status,currentTime:playbackTelemetryRef.current.currentTime,duration:playbackTelemetryRef.current.duration,heartbeatAt:Date.now()}})});}catch{}};void publish();const timer=window.setInterval(()=>{if(alive)void publish();},5000);return()=>{alive=false;window.clearInterval(timer);};},[remoteKey,current?.id,isLeader,stationId]);
  useEffect(()=>{if(tab!=="ads"||adOrder.length<2||!slideshowPlaying)return;const t=window.setInterval(()=>setAdIndex(i=>{if(i>=adOrder.length-1){setAdOrder(order=>shuffleIds(order,order[i]));return 0;}return i+1;}),7000);return()=>window.clearInterval(t)},[tab,adOrder.length,slideshowPlaying]);
  useEffect(()=>{if(autoAdFullscreen&&adOrder.length>1&&slideshowPlaying){const timer=window.setInterval(()=>setAdIndex(i=>(i+1)%adOrder.length),7000);return()=>window.clearInterval(timer);}},[autoAdFullscreen,adOrder.length,slideshowPlaying]);
+ // If YouTube starts before Google Drive ads finish loading, the first PLAYING event
+ // arrives while adOrder is still empty. Re-check once the slideshow items are ready.
+ // This keeps the startup screen closed until music is actually playing.
+ useEffect(()=>{if(adOrder.length>0&&playerState.current===1)setAutoAdFullscreen(true);},[adOrder.length]);
  useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[]);
  const advancingQueueRef=useRef(false),lastEndedSongRef=useRef("");
  useEffect(()=>{lastEndedSongRef.current="";},[current?.id]);
