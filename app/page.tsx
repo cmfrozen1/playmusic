@@ -479,6 +479,8 @@ export default function Home(){
      const result=await response.json();
      if(!response.ok||!result.ok)throw new Error(result.error||"ส่งเพลงถัดไปไม่สำเร็จ");
      if(!alive)return;
+     // Force a fresh YouTube iframe even when the next queued entry has the same video ID.
+     setPlayerInstance(v=>v+1);
      setCurrent(result.state?.current||nextSong);
      setRemoteQueue(result.state?.queue||remainingQueue);
      notify(latestQueue.length?"รับเพลงถัดไปจากคิวรีโมต · "+nextSong.title:"คิวหมดแล้ว · สุ่มเพลงโปรดมาเล่นต่อ · "+nextSong.title);speakRemoteAnnouncement(latestQueue.length?"เพลงก่อนหน้าจบแล้วค่ะ กำลังเปิดเพลงถัดไป "+nextSong.title+" ค่ะ":"คิวเพลงหมดแล้วค่ะ กำลังสุ่มเปิดเพลงโปรด "+nextSong.title+" ค่ะ");
