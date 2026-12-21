@@ -392,7 +392,7 @@ export default function Home(){
  useEffect(()=>{if(!remoteKey)return;let alive=true;let migrated=false;const syncFavorites=async()=>{try{const r=await fetch("/api/remote?action=favorites&key="+encodeURIComponent(remoteKey),{cache:"no-store"});const d=await r.json();if(!alive||!d.ok||!Array.isArray(d.favorites))return;if(d.favorites.length){setFavorites(d.favorites);setFavoritesReady(true);migrated=true;return;}if(!migrated&&!favoritesReady){let legacy:Song[]=[];try{const saved=localStorage.getItem("playmusic-favorites");if(saved)legacy=JSON.parse(saved);}catch{}if(legacy.length){const w=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"favoritesUpdate",key:remoteKey,favorites:legacy})});const result=await w.json();if(w.ok&&result.ok&&alive){setFavorites(legacy);setFavoritesReady(true);migrated=true;return;}}migrated=true;}setFavorites([]);setFavoritesReady(true);}catch{}};syncFavorites();const timer=window.setInterval(syncFavorites,5000);return()=>{alive=false;window.clearInterval(timer)};},[remoteKey,favoritesReady]);
  useEffect(()=>{if(!remoteKey||!stationId)return;let alive=true;const claim=async()=>{try{const r=await fetch("/api/remote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"claimLeader",key:remoteKey,stationId})});const d=await r.json();if(alive)setIsLeader(Boolean(d.ok&&d.isLeader));}catch{if(alive)setIsLeader(false);}};void claim();const claimTimer=window.setInterval(claim,5000);return()=>{alive=false;window.clearInterval(claimTimer);};},[remoteKey,stationId]);
  useEffect(()=>{
-  if(!remoteKey||!stationId||!isLeader||playMode!=="sync"||!favoritesReady)return;
+  if(!remoteKey||!stationId||!isLeader||playMode!=="sync")return;
   let alive=true,started=false,checking=false;
   const attempt=async()=>{
    if(!alive||started||checking)return;
@@ -472,6 +472,9 @@ export default function Home(){
      if(latestQueue.length){
       [nextSong,...remainingQueue]=latestQueue;
      }else{
+      // Remote queue must advance even while favorites are still loading on a fresh boot.
+      // Wait for favorites only when the queue is empty and shuffle fallback is needed.
+      if(!favoritesReady){lastEndedSongRef.current="";return;}
       const pool=favorites.filter((song:Song)=>song.id);
       if(!pool.length){setRemoteQueue([]);notify("คิวหมดแล้ว · ยังไม่มีเพลงโปรดให้เล่นต่อ");speakRemoteAnnouncement("เพลงจบแล้วค่ะ คิวเพลงหมดแล้ว และยังไม่มีเพลงโปรดให้เปิดต่อค่ะ");return;}
       const candidates=pool.length>1?pool.filter((song:Song)=>song.id!==endedSongId):pool;
