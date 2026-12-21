@@ -440,6 +440,9 @@ export default function Home(){
   const onMessage=(event:MessageEvent)=>{
    let host="";try{host=new URL(event.origin).hostname;}catch{return;}
    if(!/(^|\.)youtube(-nocookie)?\.com$/i.test(host))return;
+   // Ignore stale events from an old iframe after switching tracks.
+   // A late ENDED event must not consume the active song queue.
+   if(event.source!==player.current?.contentWindow)return;
    let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}
    if(data?.event==="infoDelivery"&&data.info){const info=data.info;if(typeof info.currentTime==="number"&&Number.isFinite(info.currentTime))setPlaybackTime(v=>({...v,currentTime:Math.max(0,info.currentTime)}));if(typeof info.duration==="number"&&Number.isFinite(info.duration)&&info.duration>0)setPlaybackTime(v=>({...v,duration:info.duration}));}
    const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
