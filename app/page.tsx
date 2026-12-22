@@ -448,8 +448,21 @@ export default function Home(){
    // A late ENDED event must not consume the active song queue.
    if(event.source!==player.current?.contentWindow)return;
    let data:any;try{data=typeof event.data==="string"?JSON.parse(event.data):event.data;}catch{return;}
-   if(data?.event==="infoDelivery"&&data.info){const info=data.info;if(typeof info.currentTime==="number"&&Number.isFinite(info.currentTime))setPlaybackTime(v=>({...v,currentTime:Math.max(0,info.currentTime)}));if(typeof info.duration==="number"&&Number.isFinite(info.duration)&&info.duration>0)setPlaybackTime(v=>({...v,duration:info.duration}));}
-   const state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
+   let reachedEndByTime=false;
+   if(data?.event==="infoDelivery"&&data.info){
+    const info=data.info;
+    if(typeof info.currentTime==="number"&&Number.isFinite(info.currentTime)){
+     const reportedTime=Math.max(0,info.currentTime);
+     const knownDuration=typeof info.duration==="number"&&info.duration>0?info.duration:playbackTelemetryRef.current.duration;
+     if(knownDuration>30&&reportedTime>=knownDuration-1.25)reachedEndByTime=true;
+     setPlaybackTime(v=>({...v,currentTime:reportedTime,...(typeof info.duration==="number"&&info.duration>0?{duration:info.duration}:{})}));
+    }
+    if(typeof info.duration==="number"&&Number.isFinite(info.duration)&&info.duration>0)setPlaybackTime(v=>({...v,duration:info.duration}));
+   }
+   let state=data?.event==="onStateChange"&&typeof data.info==="number"?data.info:data?.event==="infoDelivery"&&typeof data.info?.playerState==="number"?data.info.playerState:null;
+   // YouTube occasionally omits the ENDED event in an embedded player.
+   // Treat the final playback second as an end signal as a backup.
+   if(state!==0&&reachedEndByTime&&(playerState.current===1||playerState.current===2))state=0;
    if(state===null)return;
    playerState.current=state;
    if(state===1){lastEndedSongRef.current="";if(ads.length)setAutoAdFullscreen(true);}
